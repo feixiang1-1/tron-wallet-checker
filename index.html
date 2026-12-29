@@ -86,10 +86,6 @@ textarea {
     background: #475569;
 }
 
-.copy {
-    background: #15803d;
-}
-
 .stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
@@ -187,6 +183,8 @@ textarea {
 
     <h2>BIP39 单词验证工具</h2>
 
+    <!-- 页面切换 -->
+
     <div class="tabs">
 
         <button id="batchTab"
@@ -204,12 +202,12 @@ textarea {
 
     <div class="panel">
 
-        <!-- 批量验证区域 -->
+        <!-- 批量验证输入框 -->
 
         <div id="batchArea">
 
             <p class="tip">
-                每组12个单词，支持换行和空行分隔。
+                每组12个单词，每组之间空一行。
                 请勿输入真实钱包助记词。
             </p>
 
@@ -217,39 +215,25 @@ textarea {
                 autocomplete="off"
                 autocapitalize="off"
                 spellcheck="false"
-                placeholder="在这里批量输入测试单词"></textarea>
+                placeholder="在这里批量输入需要验证的测试单词"></textarea>
 
         </div>
 
-        <!-- 公开测试区域 -->
+        <!-- 公开测试独立输入框 -->
 
         <div id="testArea" class="hidden">
 
             <p class="tip">
-                支持批量输入已知公开测试向量。
-                每组12个单词，每组之间空一行。
+                请自行输入公开测试单词。
+                每组12个单词，支持批量输入。
+                不再自动加载固定测试数据。
             </p>
 
             <textarea id="testInput"
                 autocomplete="off"
                 autocapitalize="off"
                 spellcheck="false"
-                placeholder="公开测试词组输入区域"></textarea>
-
-            <div class="buttons">
-
-                <button id="loadBtn"
-                        onclick="loadPublicTests()">
-                    导入公开测试数据
-                </button>
-
-                <button id="copyBtn"
-                        class="copy"
-                        onclick="copyPublicResults()">
-                    复制公开有效结果
-                </button>
-
-            </div>
+                placeholder="在这里自行输入公开测试词组"></textarea>
 
         </div>
 
@@ -270,33 +254,46 @@ textarea {
         </div>
 
         <div class="progress">
+
             <div id="progressBar"></div>
+
         </div>
 
         <p id="status">等待验证</p>
 
     </div>
 
-    <!-- 统计区域 -->
+    <!-- 验证统计 -->
 
     <div class="panel stats">
 
         <div class="stat">
+
             总组数
+
             <span class="number" id="total">0</span>
+
         </div>
 
         <div class="stat">
+
             有效
+
             <span class="number green" id="valid">0</span>
+
         </div>
 
         <div class="stat">
+
             无效
+
             <span class="number red" id="invalid">0</span>
+
         </div>
 
     </div>
+
+    <!-- 验证结果 -->
 
     <div class="panel">
 
@@ -304,7 +301,7 @@ textarea {
 
         <p class="tip">
             无效结果自动隐藏。
-            公开测试向量显示完整12个单词。
+            已知公开测试向量显示完整单词。
         </p>
 
         <div id="results"></div>
@@ -315,9 +312,9 @@ textarea {
 
 <script>
 
-// ============================
-// 全局变量
-// ============================
+// =====================================
+// 全局设置
+// =====================================
 
 let mode = "batch";
 
@@ -325,20 +322,15 @@ let running = false;
 
 let wordMap = null;
 
-let publicResults = [];
-
 const WORDLIST_URL =
     "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
 
-// ============================
-// 固定公开测试向量
-// ============================
+// 已知公开测试向量，仅用于识别公开数据。
+// 不会自动填入输入框，也不是验证的数据来源。
 
-const TEST_GROUPS = Object.freeze([
+const PUBLIC_VECTORS = new Set([
 
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
-
-    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon",
 
     "legal winner thank year wave sausage worth useful legal winner thank yellow",
 
@@ -348,7 +340,37 @@ const TEST_GROUPS = Object.freeze([
 
 ]);
 
-const publicSet = new Set(TEST_GROUPS);
+// =====================================
+// 两个页面独立保存验证结果
+// =====================================
+
+function newState() {
+
+    return {
+
+        total: 0,
+
+        valid: 0,
+
+        invalid: 0,
+
+        progress: 0,
+
+        status: "等待验证",
+
+        results: []
+
+    };
+
+}
+
+const states = {
+
+    batch: newState(),
+
+    test: newState()
+
+};
 
 function $(id) {
 
@@ -356,9 +378,9 @@ function $(id) {
 
 }
 
-// ============================
-// 切换页面
-// ============================
+// =====================================
+// 页面切换
+// =====================================
 
 function switchMode(nextMode) {
 
@@ -386,19 +408,19 @@ function switchMode(nextMode) {
         mode !== "test"
     );
 
+    renderState();
+
 }
 
-// ============================
-// 加载标准词库
-// ============================
+// =====================================
+// 加载标准2048单词库
+// =====================================
 
 async function loadWordlist() {
 
     if (wordMap) return;
 
-    const response = await fetch(
-        WORDLIST_URL
-    );
+    const response = await fetch(WORDLIST_URL);
 
     if (!response.ok) {
 
@@ -411,11 +433,14 @@ async function loadWordlist() {
     const words = content.trim().split(/\s+/);
 
     if (
+
         words.length !== 2048 ||
+
         new Set(words).size !== 2048
+
     ) {
 
-        throw new Error("词库格式错误");
+        throw new Error("标准词库格式错误");
 
     }
 
@@ -429,9 +454,9 @@ async function loadWordlist() {
 
 }
 
-// ============================
-// 解析批量输入
-// ============================
+// =====================================
+// 解析输入内容
+// =====================================
 
 function parseGroups(text) {
 
@@ -460,9 +485,9 @@ function parseGroups(text) {
 
 }
 
-// ============================
+// =====================================
 // BIP39 校验和验证
-// ============================
+// =====================================
 
 async function validateGroup(words) {
 
@@ -527,86 +552,93 @@ async function validateGroup(words) {
 
 }
 
-// ============================
-// 导入公开测试数据
-// ============================
+// =====================================
+// 更新统计数据
+// =====================================
 
-function loadPublicTests() {
+function renderStats() {
 
-    if (running) return;
+    const state = states[mode];
 
-    $("testInput").value =
-        TEST_GROUPS.join("\n\n");
+    $("total").textContent = state.total;
 
-    $("status").textContent =
-        "已导入 " + TEST_GROUPS.length +
-        " 组公开测试数据";
+    $("valid").textContent = state.valid;
+
+    $("invalid").textContent = state.invalid;
+
+    $("progressBar").style.width =
+        state.progress + "%";
+
+    $("status").textContent = state.status;
 
 }
 
-// ============================
-// 清除统计结果
-// ============================
+// =====================================
+// 显示验证结果
+// =====================================
 
-function resetResults() {
+function renderState() {
+
+    const state = states[mode];
+
+    renderStats();
 
     $("results").replaceChildren();
 
-    $("total").textContent = 0;
+    state.results.forEach(item => {
 
-    $("valid").textContent = 0;
-
-    $("invalid").textContent = 0;
-
-    $("progressBar").style.width = "0%";
-
-    publicResults = [];
-
-}
-
-// ============================
-// 显示有效结果
-// ============================
-
-function addResult(index, publicVector) {
-
-    const card = document.createElement("div");
-
-    card.className = "result";
-
-    const title = document.createElement("div");
-
-    title.textContent =
-        "第 " + (index + 1) +
-        " 组：有效 ✓ BIP39 校验通过";
-
-    card.appendChild(title);
-
-    if (
-        publicVector &&
-        publicSet.has(publicVector)
-    ) {
-
-        const content =
+        const card =
             document.createElement("div");
 
-        content.className = "words";
+        card.className = "result";
 
-        content.textContent = publicVector;
+        const title =
+            document.createElement("div");
 
-        card.appendChild(content);
+        title.textContent =
 
-        publicResults.push(publicVector);
+            "第 " + item.index +
+
+            " 组：有效 ✓ BIP39 校验通过";
+
+        card.appendChild(title);
+
+        if (item.publicVector) {
+
+            const content =
+                document.createElement("div");
+
+            content.className = "words";
+
+            content.textContent =
+                item.publicVector;
+
+            card.appendChild(content);
+
+        }
+
+        $("results").appendChild(card);
+
+    });
+
+    if (
+
+        state.progress === 100 &&
+
+        state.valid === 0
+
+    ) {
+
+        $("results").textContent =
+            "没有通过校验的词组";
 
     }
 
-    $("results").appendChild(card);
-
 }
 
-// ============================
-// 按钮运行状态
-// ============================
+// =====================================
+// 控制运行状态
+// =====================================
 
 function setBusy(busy) {
 
@@ -615,13 +647,16 @@ function setBusy(busy) {
     [
 
         "startBtn",
+
         "clearBtn",
+
         "batchTab",
+
         "testTab",
+
         "input",
-        "testInput",
-        "loadBtn",
-        "copyBtn"
+
+        "testInput"
 
     ].forEach(id => {
 
@@ -631,9 +666,9 @@ function setBusy(busy) {
 
 }
 
-// ============================
+// =====================================
 // 开始验证
-// ============================
+// =====================================
 
 async function startCheck() {
 
@@ -641,32 +676,40 @@ async function startCheck() {
 
     const currentMode = mode;
 
-    const text = currentMode === "batch"
+    // 根据当前页面读取手动输入的数据
 
-        ? $("input").value
+    const inputText =
 
-        : $("testInput").value;
+        currentMode === "batch"
 
-    const groups = parseGroups(text);
+            ? $("input").value
 
-    if (!groups.length) {
+            : $("testInput").value;
 
-        $("status").textContent =
-            "请先输入需要验证的测试单词";
+    const groups = parseGroups(inputText);
+
+    if (groups.length === 0) {
+
+        states[currentMode].status =
+            "请先输入需要验证的单词";
+
+        renderStats();
 
         return;
 
     }
 
+    // 清除当前页面旧结果
+
+    states[currentMode] = newState();
+
+    const state = states[currentMode];
+
+    state.total = groups.length;
+
     setBusy(true);
 
-    resetResults();
-
-    let completed = false;
-
-    let validCount = 0;
-
-    let invalidCount = 0;
+    renderState();
 
     try {
 
@@ -678,12 +721,11 @@ async function startCheck() {
 
         }
 
-        $("status").textContent =
-            "正在加载标准词库...";
+        state.status = "正在加载标准词库...";
+
+        renderStats();
 
         await loadWordlist();
-
-        $("total").textContent = groups.length;
 
         for (let i = 0; i < groups.length; i++) {
 
@@ -691,46 +733,40 @@ async function startCheck() {
 
             const words = group.split(/\s+/);
 
-            const allowed =
-                currentMode === "batch" ||
-                publicSet.has(group);
-
-            const isValid = allowed &&
+            const isValid =
                 await validateGroup(words);
 
             if (isValid) {
 
-                validCount++;
+                state.valid++;
 
-                addResult(
+                const item = {
 
-                    i,
+                    index: i + 1
 
-                    publicSet.has(group)
-                        ? group
-                        : undefined
+                };
 
-                );
+                // 仅完整显示已知公开测试向量
+
+                if (PUBLIC_VECTORS.has(group)) {
+
+                    item.publicVector = group;
+
+                }
+
+                state.results.push(item);
 
             } else {
 
-                invalidCount++;
+                state.invalid++;
 
             }
 
-            $("valid").textContent =
-                validCount;
+            state.progress =
 
-            $("invalid").textContent =
-                invalidCount;
+                ((i + 1) / groups.length) * 100;
 
-            $("progressBar").style.width =
-
-                ((i + 1) / groups.length * 100)
-
-                + "%";
-
-            $("status").textContent =
+            state.status =
 
                 "正在验证 " +
 
@@ -740,145 +776,67 @@ async function startCheck() {
 
                 groups.length;
 
+            renderStats();
+
         }
 
-        $("status").textContent =
+        state.status =
 
             "验证完成！有效 " +
 
-            validCount +
+            state.valid +
 
-            " 组，无效或不支持 " +
+            " 组，已隐藏无效结果 " +
 
-            invalidCount +
+            state.invalid +
 
             " 组。";
 
-        if (validCount === 0) {
-
-            $("results").textContent =
-                "没有通过校验的词组";
-
-        }
-
-        completed = true;
-
     } catch (error) {
 
-        $("status").textContent =
+        state.status =
+
             "验证失败：" + error.message;
 
     } finally {
 
         setBusy(false);
 
-        // 自动联动公开测试区域
-
-        if (
-            completed &&
-            currentMode === "batch"
-        ) {
-
-            $("testInput").value =
-
-                [...new Set(publicResults)]
-
-                    .join("\n\n");
-
-            switchMode("test");
-
-        }
+        renderState();
 
     }
 
 }
 
-// ============================
-// 复制公开测试有效结果
-// ============================
-
-async function copyPublicResults() {
-
-    const text =
-
-        [...new Set(publicResults)]
-
-            .join("\n\n");
-
-    if (!text) {
-
-        $("status").textContent =
-            "没有可复制的公开测试结果";
-
-        return;
-
-    }
-
-    try {
-
-        await navigator.clipboard.writeText(text);
-
-        $("status").textContent =
-            "复制成功，每组之间保留一个空行";
-
-    } catch {
-
-        const temp =
-            document.createElement("textarea");
-
-        temp.value = text;
-
-        temp.style.position = "fixed";
-
-        temp.style.left = "-9999px";
-
-        document.body.appendChild(temp);
-
-        temp.select();
-
-        let success = false;
-
-        try {
-
-            success = document.execCommand("copy");
-
-        } catch {
-
-            success = false;
-
-        }
-
-        temp.remove();
-
-        $("status").textContent = success
-
-            ? "复制成功"
-
-            : "复制失败，请手动复制公开测试数据";
-
-    }
-
-}
-
-// ============================
-// 一键清空
-// ============================
+// =====================================
+// 清空当前页面
+// =====================================
 
 function clearAll() {
 
     if (running) return;
 
-    $("input").value = "";
+    if (mode === "batch") {
 
-    $("testInput").value = "";
+        $("input").value = "";
 
-    resetResults();
+    } else {
 
-    $("status").textContent = "已清空";
+        $("testInput").value = "";
 
-    switchMode("batch");
+    }
+
+    states[mode] = newState();
+
+    states[mode].status = "已清空";
+
+    renderState();
 
 }
+
+// 初始化页面
+
+renderState();
 
 </script>
 
