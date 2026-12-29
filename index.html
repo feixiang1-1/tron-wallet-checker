@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BIP39 格式验证工具</title>
+<title>单词自动筛选工具</title>
 
 <style>
 * {
@@ -12,11 +12,11 @@
 }
 
 body {
+    background: #0f172a;
+    color: white;
+    font-family: Arial, sans-serif;
     margin: 0;
     padding: 20px;
-    background: #0f172a;
-    color: #ffffff;
-    font-family: Arial, sans-serif;
 }
 
 .container {
@@ -24,26 +24,25 @@ body {
     margin: auto;
 }
 
-h1 {
-    font-size: 24px;
+h2 {
     text-align: center;
 }
 
 .panel {
     background: #1e293b;
-    border-radius: 14px;
-    padding: 18px;
+    padding: 20px;
+    border-radius: 12px;
     margin-bottom: 15px;
 }
 
 textarea {
     width: 100%;
-    min-height: 250px;
-    padding: 15px;
+    height: 300px;
     background: #111827;
     color: white;
     border: 1px solid #334155;
-    border-radius: 10px;
+    border-radius: 8px;
+    padding: 15px;
     font-size: 16px;
     line-height: 1.8;
     resize: vertical;
@@ -57,20 +56,20 @@ textarea {
 
 button {
     flex: 1;
-    padding: 14px;
+    padding: 13px;
     border: none;
-    border-radius: 9px;
-    font-size: 16px;
+    border-radius: 8px;
     color: white;
+    font-size: 15px;
     cursor: pointer;
 }
 
-button:disabled {
-    opacity: 0.5;
+.start {
+    background: #2563eb;
 }
 
-.primary {
-    background: #2563eb;
+.copy {
+    background: #16a34a;
 }
 
 .clear {
@@ -84,16 +83,16 @@ button:disabled {
 }
 
 .stat {
-    background: #111827;
-    padding: 16px 8px;
     text-align: center;
-    border-radius: 10px;
+    background: #111827;
+    padding: 15px 5px;
+    border-radius: 8px;
 }
 
 .number {
     display: block;
     font-size: 28px;
-    margin-top: 8px;
+    margin-top: 10px;
 }
 
 .green {
@@ -104,39 +103,9 @@ button:disabled {
     color: #f87171;
 }
 
-.result {
-    background: #111827;
-    padding: 15px;
-    border-radius: 9px;
-    border-left: 4px solid #22c55e;
-    margin-top: 10px;
-}
-
 #status {
     color: #94a3b8;
     font-size: 14px;
-    line-height: 1.6;
-}
-
-.progress {
-    height: 8px;
-    background: #334155;
-    border-radius: 10px;
-    overflow: hidden;
-    margin-top: 15px;
-}
-
-#progressBar {
-    width: 0%;
-    height: 100%;
-    background: #22c55e;
-    transition: width 0.2s;
-}
-
-.tip {
-    color: #94a3b8;
-    font-size: 13px;
-    line-height: 1.8;
 }
 </style>
 </head>
@@ -145,35 +114,31 @@ button:disabled {
 
 <div class="container">
 
-    <h1>BIP39 格式验证工具</h1>
+    <h2>单词自动筛选工具</h2>
 
     <div class="panel">
 
-        <p>输入12个英文单词，每组之间空一行</p>
-
         <textarea id="input"
         spellcheck="false"
-        autocomplete="off"
-        autocorrect="off"
-        placeholder="请使用公开测试词组"></textarea>
+        placeholder="输入普通英文单词，每12个为一组，每组之间空一行"></textarea>
 
         <div class="buttons">
-            <button class="primary" id="startBtn"
-            onclick="startCheck()">
-                开始验证
+
+            <button class="start" onclick="filterWords()">
+                自动筛选
             </button>
 
-            <button class="clear" id="clearBtn"
-            onclick="clearAll()">
+            <button class="copy" onclick="copyResult()">
+                复制结果
+            </button>
+
+            <button class="clear" onclick="clearAll()">
                 清空
             </button>
+
         </div>
 
-        <div class="progress">
-            <div id="progressBar"></div>
-        </div>
-
-        <p id="status">正在等待验证</p>
+        <p id="status">等待筛选</p>
 
     </div>
 
@@ -185,238 +150,147 @@ button:disabled {
         </div>
 
         <div class="stat">
-            有效
+            保留
             <span class="number green" id="valid">0</span>
         </div>
 
         <div class="stat">
-            无效
+            删除
             <span class="number red" id="invalid">0</span>
         </div>
 
     </div>
 
     <div class="panel">
-        <h3>有效组验证结果</h3>
-        <p class="tip">
-            自动隐藏无效组，仅显示通过校验的组编号。
-        </p>
-        <div id="results"></div>
-    </div>
 
-    <p class="tip">
-        本工具仅检查 BIP39 单词及校验和，
-        不连接钱包、不查询余额。
-        请勿输入真实钱包助记词。
-    </p>
+        <h3 class="green">筛选结果</h3>
+
+        <textarea id="output"
+        readonly
+        spellcheck="false"
+        placeholder="筛选后的普通单词将显示在这里"></textarea>
+
+    </div>
 
 </div>
 
 <script>
 
-const WORDLIST_URL =
-"https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
-
-let wordMap = null;
-
-// 加载标准词库
-async function loadWordlist() {
-
-    if (wordMap) return;
-
-    const response = await fetch(WORDLIST_URL);
-
-    if (!response.ok) {
-        throw new Error("词库加载失败");
-    }
-
-    const content = await response.text();
-
-    const words = content.trim().split(/\s+/);
-
-    if (words.length !== 2048 ||
-        new Set(words).size !== 2048) {
-        throw new Error("词库格式错误");
-    }
-
-    wordMap = new Map(
-        words.map((word, index) => [word, index])
-    );
-}
-
-// 验证12个单词
-async function validateGroup(words) {
-
-    if (words.length !== 12) {
-        return false;
-    }
-
-    let bits = "";
-
-    for (const word of words) {
-
-        const index = wordMap.get(word);
-
-        if (index === undefined) {
-            return false;
-        }
-
-        bits += index.toString(2).padStart(11, "0");
-    }
-
-    const entropyBits = bits.slice(0, 128);
-    const checksumBits = bits.slice(128);
-
-    const entropy = new Uint8Array(16);
-
-    for (let i = 0; i < 16; i++) {
-
-        entropy[i] = parseInt(
-            entropyBits.slice(i * 8, i * 8 + 8),
-            2
-        );
-    }
-
-    const hash = await crypto.subtle.digest(
-        "SHA-256",
-        entropy
-    );
-
-    const hashBytes = new Uint8Array(hash);
-
-    const expectedChecksum = hashBytes[0]
-        .toString(2)
-        .padStart(8, "0")
-        .slice(0, 4);
-
-    return checksumBits === expectedChecksum;
-}
-
-// 开始验证
-async function startCheck() {
+function filterWords() {
 
     const input = document.getElementById("input");
-    const results = document.getElementById("results");
+    const output = document.getElementById("output");
     const status = document.getElementById("status");
-    const startBtn = document.getElementById("startBtn");
-    const clearBtn = document.getElementById("clearBtn");
 
     if (!input.value.trim()) {
-        status.textContent = "请先输入测试单词";
+        status.textContent = "请先输入单词";
         return;
     }
 
-    startBtn.disabled = true;
-    clearBtn.disabled = true;
-    input.disabled = true;
+    const groups = input.value
+        .trim()
+        .split(/\r?\n\s*\r?\n/)
+        .map(group => group.trim())
+        .filter(Boolean);
 
-    results.innerHTML = "";
+    const validGroups = [];
+    const seen = new Set();
 
-    document.getElementById("total").textContent = 0;
-    document.getElementById("valid").textContent = 0;
-    document.getElementById("invalid").textContent = 0;
-    document.getElementById("progressBar").style.width = "0%";
+    let invalidCount = 0;
+
+    for (const group of groups) {
+
+        const words = group
+            .toLowerCase()
+            .split(/\s+/);
+
+        // 检查是否为12个单词
+        if (words.length !== 12) {
+            invalidCount++;
+            continue;
+        }
+
+        // 检查是否全部为英文单词
+        if (!words.every(word => /^[a-z]+$/.test(word))) {
+            invalidCount++;
+            continue;
+        }
+
+        // 检查组内是否重复
+        if (new Set(words).size !== 12) {
+            invalidCount++;
+            continue;
+        }
+
+        // 检查整组是否重复
+        const key = words.join(" ");
+
+        if (seen.has(key)) {
+            invalidCount++;
+            continue;
+        }
+
+        seen.add(key);
+        validGroups.push(key);
+
+    }
+
+    const result = validGroups.join("\n\n");
+
+    // 更新输入框和结果框
+    input.value = result;
+    output.value = result;
+
+    document.getElementById("total").textContent =
+        groups.length;
+
+    document.getElementById("valid").textContent =
+        validGroups.length;
+
+    document.getElementById("invalid").textContent =
+        invalidCount;
+
+    status.textContent =
+        "筛选完成，已删除 " + invalidCount +
+        " 组，保留 " + validGroups.length + " 组";
+
+}
+
+async function copyResult() {
+
+    const output = document.getElementById("output");
+    const status = document.getElementById("status");
+
+    if (!output.value.trim()) {
+        status.textContent = "没有可以复制的内容";
+        return;
+    }
 
     try {
 
-        status.textContent = "正在加载标准词库...";
+        await navigator.clipboard.writeText(output.value);
 
-        await loadWordlist();
+        status.textContent = "复制成功";
 
-        const groups = input.value
-            .trim()
-            .split(/\r?\n\s*\r?\n/)
-            .map(group => group.trim())
-            .filter(Boolean);
+    } catch {
 
-        let validCount = 0;
-        let invalidCount = 0;
+        output.focus();
+        output.select();
 
-        document.getElementById("total")
-            .textContent = groups.length;
-
-        for (let i = 0; i < groups.length; i++) {
-
-            const words = groups[i]
-                .normalize("NFKD")
-                .split(/\s+/);
-
-            const valid = await validateGroup(words);
-
-            if (valid) {
-
-                validCount++;
-
-                const item = document.createElement("div");
-
-                item.className = "result";
-
-                item.textContent =
-                    "第 " + (i + 1) +
-                    " 组：有效 ✓ BIP39 校验通过";
-
-                results.appendChild(item);
-
-            } else {
-
-                // 无效组只计数，不显示
-                invalidCount++;
-
-            }
-
-            document.getElementById("valid")
-                .textContent = validCount;
-
-            document.getElementById("invalid")
-                .textContent = invalidCount;
-
-            const percent =
-                ((i + 1) / groups.length) * 100;
-
-            document.getElementById("progressBar")
-                .style.width = percent + "%";
-
-            status.textContent =
-                "正在验证：" + (i + 1) +
-                " / " + groups.length;
-        }
-
-        // 验证完成后清除输入内容
-        input.value = "";
-
-        status.textContent =
-            "验证完成！有效 " + validCount +
-            " 组，已隐藏无效结果 " +
-            invalidCount + " 组。";
-
-        if (validCount === 0) {
-            results.textContent = "没有通过校验的组";
-        }
-
-    } catch (error) {
-
-        status.textContent =
-            "验证失败：" + error.message;
-
-    } finally {
-
-        startBtn.disabled = false;
-        clearBtn.disabled = false;
-        input.disabled = false;
+        status.textContent = "请手动复制选中的内容";
 
     }
+
 }
 
-// 清空全部内容
 function clearAll() {
 
     document.getElementById("input").value = "";
-    document.getElementById("results").innerHTML = "";
-    document.getElementById("total").textContent = 0;
-    document.getElementById("valid").textContent = 0;
-    document.getElementById("invalid").textContent = 0;
-    document.getElementById("status").textContent = "等待验证";
-    document.getElementById("progressBar").style.width = "0%";
+    document.getElementById("output").value = "";
+    document.getElementById("total").textContent = "0";
+    document.getElementById("valid").textContent = "0";
+    document.getElementById("invalid").textContent = "0";
+    document.getElementById("status").textContent = "已清空";
 
 }
 
