@@ -3,508 +3,427 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TRON 钱包自动检测</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TRON 助记词格式验证与余额查询</title>
 <style>
 *{box-sizing:border-box}
 body{
-  margin:0;padding:20px;background:#0b1020;color:#edf2ff;
-  font-family:Arial,"Microsoft YaHei",sans-serif
+  margin:0;padding:20px;
+  background:#101827;color:#e8eef8;
+  font-family:Arial,"Microsoft YaHei",sans-serif;
 }
-main{max-width:850px;margin:auto}
-h1{font-size:25px}
+.container{max-width:760px;margin:25px auto}
 .panel{
-  background:#151e33;border:1px solid #293653;
-  border-radius:12px;padding:18px;margin:15px 0
+  background:#1b2638;border:1px solid #34445c;
+  border-radius:14px;padding:22px;margin-bottom:18px;
 }
-h2{font-size:17px}
-textarea,input{
-  width:100%;padding:12px;border-radius:8px;
-  border:1px solid #394968;background:#0c1426;
-  color:white;margin:8px 0
+h1{font-size:24px;text-align:center}
+h2{font-size:18px;margin-top:0}
+p{color:#b9c6d8;line-height:1.7;font-size:14px}
+textarea{
+  width:100%;min-height:125px;padding:14px;
+  border-radius:9px;border:1px solid #52647e;
+  background:#101827;color:white;
+  font-size:16px;line-height:1.8;resize:vertical;
 }
-textarea{min-height:110px}
 button{
-  background:#2563eb;color:white;border:0;
-  padding:11px 16px;border-radius:8px;
-  cursor:pointer;margin:4px 3px 4px 0
+  border:0;border-radius:8px;padding:12px 18px;
+  background:#2878ed;color:white;font-size:15px;
+  cursor:pointer;margin:8px 5px 0 0;
 }
-.secondary{background:#334155}
-.status{
-  background:#0c1426;border-radius:8px;padding:12px;
-  line-height:1.7;overflow-wrap:anywhere
+button.secondary{background:#46566d}
+button:disabled{opacity:.5;cursor:not-allowed}
+.result{
+  padding:13px;border-radius:8px;margin-top:14px;
+  background:#101827;line-height:1.8;
+  overflow-wrap:anywhere;
 }
-.good{color:#4ade80}
-.bad{color:#f87171}
-.muted{color:#9aabc7;font-size:13px;line-height:1.7}
-.card{
-  background:#0c1426;border:1px solid #34445f;
-  padding:13px;border-radius:9px;margin:10px 0;
-  overflow-wrap:anywhere
+.good{color:#48dc91}
+.bad{color:#ff7777}
+.warn{color:#ffd166}
+.small{font-size:12px;color:#94a5bc}
+.address{word-break:break-all;color:#8fc4ff}
+.balance{font-size:22px;font-weight:bold;margin:8px 0}
+.notice{
+  border-left:4px solid #e5a93d;
+  background:#302a1c;padding:12px;border-radius:5px;
 }
-.card.goodCard{border-color:#16a36a}
-.card.errorCard{border-color:#d49a36}
-.address{font-size:12px;color:#a8b7d3;word-break:break-all}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.stat{background:#0c1426;border-radius:8px;padding:13px;text-align:center}
-.stat strong{display:block;font-size:22px;margin-top:6px}
-@media(max-width:500px){body{padding:10px}}
 </style>
 </head>
 <body>
-<main>
-<h1>TRON 钱包自动检测</h1>
-<p class="muted">
-自动识别 BIP39 助记词格式，并检测你自己授权的钱包地址。
-本页面不会从助记词派生未知钱包地址。
-</p>
+<div class="container">
 
-<section class="panel">
-<h2>一、BIP39 助记词格式验证</h2>
-<textarea id="mnemonic"
-placeholder="输入12个英文单词，用空格分隔"></textarea>
-<button id="validateBtn">自动验证助记词格式</button>
-<div class="status" id="mnemonicStatus">等待输入</div>
-<p class="muted">
-请勿输入真实钱包的助记词。建议仅使用专门创建的测试词组进行格式验证。
-</p>
-</section>
+  <h1>TRON 钱包测试工具</h1>
+  <p style="text-align:center">BIP39 格式验证 · TronLink 授权钱包余额查询</p>
 
-<section class="panel">
-<h2>二、连接自己的 TronLink</h2>
-<button id="connectBtn">连接 TronLink</button>
-<div class="status" id="walletStatus">尚未连接</div>
-</section>
+  <div class="panel">
+    <h2>一、输入 12 个英文单词</h2>
+    <p>下面是虚构的示例单词，你可以自行修改。单词之间使用空格或换行分隔。</p>
 
-<section class="panel">
-<h2>三、检测自己的公开地址</h2>
-<textarea id="addresses"
-placeholder="每行一个你自己拥有或获授权的TRON公开地址"></textarea>
-<button id="scanBtn">自动检测余额</button>
-<button class="secondary" id="exportBtn">导出CSV</button>
-<div class="status" id="progress">等待检测</div>
-</section>
+    <textarea id="mnemonic">abandon ability able about above absent absorb abstract absurd abuse access accident</textarea>
 
-<section class="panel">
-<h2>四、检测统计</h2>
-<div class="stats">
-<div class="stat">检测地址<strong id="total">0</strong></div>
-<div class="stat">有余额<strong id="found" class="good">0</strong></div>
-<div class="stat">查询失败<strong id="failed">0</strong></div>
+    <button id="validateBtn" onclick="validateMnemonic()">验证 12 个单词</button>
+    <button class="secondary" onclick="clearWords()">清空</button>
+
+    <div id="wordResult" class="result">
+      尚未验证。
+    </div>
+
+    <p class="small">
+      本页面只在浏览器本地检查词库和校验和，不会使用这些单词生成钱包地址。
+      输入内容不会发送到余额查询接口。
+    </p>
+  </div>
+
+  <div class="panel">
+    <h2>二、连接自己的 TronLink 钱包</h2>
+    <p>点击连接后，在 TronLink 弹窗中确认授权。页面只读取你授权的公开钱包地址。</p>
+
+    <button onclick="connectWallet()">连接 TronLink</button>
+    <div id="walletResult" class="result">尚未连接钱包。</div>
+  </div>
+
+  <div class="panel">
+    <h2>三、查询授权钱包余额</h2>
+    <p>只查询上方 TronLink 当前授权的公开地址，不会查询输入的单词。</p>
+
+    <button id="balanceBtn" onclick="checkBalance()" disabled>查询 TRX / USDT 余额</button>
+    <div id="balanceResult" class="result">请先连接 TronLink。</div>
+  </div>
+
+  <div class="panel">
+    <h2>安全说明</h2>
+    <div class="notice">
+      <p class="warn">请勿将真实钱包助记词输入公开网页。</p>
+      <p>本工具不会派生助记词对应的钱包地址，不会搜索未知钱包，也不会上传、保存或导出助记词和私钥。</p>
+      <p>余额查询只针对你主动授权给网页的 TronLink 地址。</p>
+    </div>
+  </div>
+
 </div>
-</section>
-
-<section class="panel">
-<h2>五、检测结果</h2>
-<div id="results" class="muted">暂无结果</div>
-</section>
-</main>
 
 <script>
 "use strict";
 
-const USDT_CONTRACT =
-"TXLAQ63Xg1NAzckPwKHvzw7CSEmLMEqcdj";
+/* ==============================
+   BIP39 本地格式验证
+   ============================== */
 
-const API = "https://api.trongrid.io";
+const WORDLIST_URL =
+  "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
 
-let walletAddress = "";
-let results = [];
+let bip39Words = null;
+let tronProvider = null;
+let connectedAddress = "";
 
 const $ = id => document.getElementById(id);
 
-// -----------------------------
-// BIP39 格式验证
-// -----------------------------
-
-let bip39Words = null;
-
-async function loadWords(){
+async function loadWordlist(){
   if(bip39Words) return bip39Words;
 
-  const response = await fetch(
-    "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt"
-  );
+  const response = await fetch(WORDLIST_URL, {
+    cache:"force-cache"
+  });
 
   if(!response.ok){
-    throw new Error("无法下载BIP39英文词库");
+    throw new Error("无法下载 BIP39 英文词库，请检查网络。");
   }
 
   const text = await response.text();
+  const words = text.trim().split(/\r?\n/);
 
-  bip39Words = text.trim().split(/\r?\n/);
-
-  if(bip39Words.length !== 2048){
-    throw new Error("BIP39词库数量异常");
+  if(words.length !== 2048){
+    throw new Error("词库数量异常，无法验证。");
   }
 
+  bip39Words = words;
   return bip39Words;
 }
 
-async function validateMnemonic(input){
-  const words = input.trim().toLowerCase().split(/\s+/);
+async function validateMnemonic(){
+  const output = $("wordResult");
+  const button = $("validateBtn");
 
-  if(words.length !== 12){
-    return {
-      valid:false,
-      message:"格式错误：需要12个英文单词，当前为"+words.length+"个。"
-    };
-  }
-
-  const dictionary = await loadWords();
-  const wordIndexes = [];
-
-  for(const word of words){
-    const index = dictionary.indexOf(word);
-
-    if(index === -1){
-      return {
-        valid:false,
-        message:"无效单词："+word
-      };
-    }
-
-    wordIndexes.push(index);
-  }
-
-  // BIP39：12词 = 128位熵 + 4位校验和
-  let bits = "";
-
-  for(const index of wordIndexes){
-    bits += index.toString(2).padStart(11,"0");
-  }
-
-  const entropyBits = bits.slice(0,128);
-  const checksumBits = bits.slice(128,132);
-
-  const entropyBytes = new Uint8Array(16);
-
-  for(let i=0;i<16;i++){
-    entropyBytes[i] =
-      parseInt(entropyBits.slice(i*8,i*8+8),2);
-  }
-
-  const hash = await crypto.subtle.digest(
-    "SHA-256",entropyBytes
-  );
-
-  const hashBytes = new Uint8Array(hash);
-
-  let expectedChecksum = "";
-
-  for(let i=0;i<hashBytes.length;i++){
-    expectedChecksum +=
-      hashBytes[i].toString(2).padStart(8,"0");
-  }
-
-  expectedChecksum = expectedChecksum.slice(0,4);
-
-  if(checksumBits !== expectedChecksum){
-    return {
-      valid:false,
-      message:"12个单词存在，但BIP39校验和不正确。"
-    };
-  }
-
-  return {
-    valid:true,
-    message:"BIP39格式和校验和验证通过。"
-  };
-}
-
-$("validateBtn").addEventListener("click",async()=>{
-  const input = $("mnemonic").value.trim();
-  const output = $("mnemonicStatus");
-
-  if(!input){
-    output.textContent = "请先输入12个英文单词。";
-    return;
-  }
-
+  button.disabled = true;
   output.textContent = "正在验证……";
 
   try{
-    const result = await validateMnemonic(input);
+    const words = $("mnemonic").value
+      .trim()
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
 
-    output.textContent = result.message;
-    output.className = "status " +
-      (result.valid ? "good" : "bad");
+    if(words.length !== 12){
+      throw new Error("请输入恰好 12 个英文单词。");
+    }
+
+    const wordlist = await loadWordlist();
+
+    const indexes = words.map(word => wordlist.indexOf(word));
+    const invalid = words.filter((word,index) => indexes[index] === -1);
+
+    if(invalid.length){
+      output.innerHTML =
+        '<span class="bad">词库验证失败</span><br>' +
+        "不在 BIP39 英文词库中的单词：" +
+        escapeHTML(invalid.join(", "));
+      return;
+    }
+
+    // 每个 BIP39 单词对应一个 11 位索引
+    const bits = indexes.map(index =>
+      index.toString(2).padStart(11,"0")
+    ).join("");
+
+    // 12 个单词共 132 位：
+    // 128 位熵 + 4 位 SHA-256 校验和
+    const entropyBits = bits.slice(0,128);
+    const checksumBits = bits.slice(128,132);
+
+    const entropyBytes = new Uint8Array(16);
+
+    for(let i=0;i<16;i++){
+      entropyBytes[i] = parseInt(
+        entropyBits.slice(i*8,i*8+8),2
+      );
+    }
+
+    if(!crypto.subtle){
+      throw new Error("当前环境不支持安全的 SHA-256 校验，请使用 HTTPS 页面。");
+    }
+
+    const hash = await crypto.subtle.digest(
+      "SHA-256",entropyBytes
+    );
+
+    const hashBytes = new Uint8Array(hash);
+
+    const actualChecksum = hashBytes[0]
+      .toString(2)
+      .padStart(8,"0")
+      .slice(0,4);
+
+    if(actualChecksum !== checksumBits){
+      output.innerHTML =
+        '<span class="warn">词库正确，但 BIP39 校验和不匹配。</span><br>' +
+        "这组单词不是有效的 BIP39 12 词组合。";
+      return;
+    }
+
+    output.innerHTML =
+      '<span class="good">BIP39 格式验证通过。</span><br>' +
+      "单词数量：12<br>" +
+      "英文词库：通过<br>" +
+      "校验和：通过<br>" +
+      '<span class="small">仅代表格式有效，不代表钱包存在或拥有资产。</span>';
 
   }catch(error){
-    output.textContent = "验证失败："+error.message;
-    output.className = "status bad";
+    output.innerHTML =
+      '<span class="bad">' + escapeHTML(error.message) + '</span>';
+  }finally{
+    button.disabled = false;
   }
-});
+}
 
-// -----------------------------
-// TronLink
-// -----------------------------
+function clearWords(){
+  $("mnemonic").value = "";
+  $("wordResult").textContent = "已清空，等待输入。";
+}
+
+function escapeHTML(value){
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
+  }[c]));
+}
+
+/* ==============================
+   TronLink 连接
+   使用当前 TronLink 推荐接口
+   ============================== */
+
+function detectTronLink(){
+  if(window.tron && window.tron.isTronLink){
+    tronProvider = window.tron;
+    return tronProvider;
+  }
+  return null;
+}
 
 async function connectWallet(){
-  const provider = window.tron;
+  const output = $("walletResult");
 
-  if(!provider || !provider.isTronLink){
-    throw new Error("没有检测到TronLink扩展，请安装并启用。");
-  }
-
-  const accounts = await provider.request({
-    method:"eth_requestAccounts"
-  });
-
-  if(!accounts || !accounts[0]){
-    throw new Error("没有获得钱包授权。");
-  }
-
-  walletAddress = accounts[0];
-
-  $("walletStatus").textContent =
-    "已连接："+walletAddress;
-
-  $("addresses").value = walletAddress;
-}
-
-$("connectBtn").addEventListener("click",async()=>{
   try{
-    await connectWallet();
+    const provider = detectTronLink();
+
+    if(!provider){
+      throw new Error(
+        "没有检测到 TronLink。请安装并解锁浏览器扩展，然后刷新页面。"
+      );
+    }
+
+    output.textContent = "请在 TronLink 中确认连接……";
+
+    const accounts = await provider.request({
+      method:"eth_requestAccounts"
+    });
+
+    if(!Array.isArray(accounts) || !accounts[0]){
+      throw new Error("未获得钱包授权地址。");
+    }
+
+    connectedAddress = accounts[0];
+
+    output.innerHTML =
+      '<span class="good">钱包连接成功</span><br>' +
+      '授权地址：<br><span class="address">' +
+      escapeHTML(connectedAddress) + '</span>';
+
+    $("balanceBtn").disabled = false;
+
   }catch(error){
-    $("walletStatus").textContent = error.message;
+    connectedAddress = "";
+    $("balanceBtn").disabled = true;
+
+    output.innerHTML =
+      '<span class="bad">' +
+      escapeHTML(error.message || "连接失败") +
+      '</span>';
+  }
+}
+
+/* 账户切换后，清除旧地址 */
+function handleAccountsChanged(accounts){
+  connectedAddress =
+    Array.isArray(accounts) && accounts.length
+      ? accounts[0]
+      : "";
+
+  $("balanceBtn").disabled = !connectedAddress;
+
+  $("walletResult").textContent = connectedAddress
+    ? "当前授权地址：" + connectedAddress
+    : "钱包已断开连接或未授权。";
+
+  $("balanceResult").textContent = "请重新查询当前授权钱包。";
+}
+
+window.addEventListener("load",()=>{
+  detectTronLink();
+
+  if(tronProvider && typeof tronProvider.on === "function"){
+    tronProvider.on("accountsChanged",handleAccountsChanged);
   }
 });
 
-// -----------------------------
-// 查询账户余额
-// -----------------------------
+/* ==============================
+   查询当前授权地址的余额
+   ============================== */
 
-async function getBalance(address){
-  const url = API+"/v1/accounts/"+
-    encodeURIComponent(address)+
-    "?only_confirmed=true";
+const TRONGRID = "https://api.trongrid.io";
+const USDT_CONTRACT =
+  "TXLAQ63Xg1NAzckPwKHvzw7CSEmLMEqcdj";
 
-  const response = await fetch(url);
+async function checkBalance(){
+  const output = $("balanceResult");
+  const button = $("balanceBtn");
 
-  if(!response.ok){
-    throw new Error("HTTP "+response.status);
-  }
-
-  const json = await response.json();
-
-  if(!json || !Array.isArray(json.data)){
-    throw new Error("API返回数据格式错误");
-  }
-
-  if(json.data.length === 0){
-    return {trx:0,usdt:0};
-  }
-
-  const account = json.data[0];
-
-  const trx = Number(account.balance || 0)/1000000;
-
-  let usdtRaw = 0;
-
-  for(const token of (account.trc20 || [])){
-    if(token && token[USDT_CONTRACT] !== undefined){
-      usdtRaw = token[USDT_CONTRACT];
-      break;
-    }
-  }
-
-  const usdt = Number(usdtRaw || 0)/1000000;
-
-  return {trx,usdt};
-}
-
-// -----------------------------
-// 地址检测
-// -----------------------------
-
-function validAddress(address){
-  return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address);
-}
-
-function renderResults(){
-  const container = $("results");
-  container.replaceChildren();
-
-  const visible = results.filter(item =>
-    item.status === "found" || item.status === "error"
-  );
-
-  if(!visible.length){
-    container.textContent = "暂无有余额或查询失败的记录";
+  if(!connectedAddress){
+    output.textContent = "请先连接 TronLink。";
     return;
   }
 
-  for(const item of visible){
-    const card = document.createElement("div");
-    card.className = "card";
+  button.disabled = true;
+  output.textContent = "正在查询授权地址余额……";
 
-    const title = document.createElement("strong");
-    title.textContent = item.status === "found"
-      ? "✓ 检测到余额"
-      : "⚠ 查询失败";
+  try{
+    const address = connectedAddress;
 
-    if(item.status === "found"){
-      card.classList.add("goodCard");
-      title.className = "good";
-    }else{
-      card.classList.add("errorCard");
-      title.className = "bad";
+    // 只请求当前授权的公开地址
+    const accountURL =
+      TRONGRID + "/v1/accounts/" +
+      encodeURIComponent(address) +
+      "?only_confirmed=true";
+
+    const tokenURL =
+      TRONGRID + "/v1/accounts/" +
+      encodeURIComponent(address) +
+      "/trc20/balance?contract_address=" +
+      encodeURIComponent(USDT_CONTRACT);
+
+    const [accountResponse,tokenResponse] =
+      await Promise.all([
+        fetch(accountURL),
+        fetch(tokenURL)
+      ]);
+
+    if(!accountResponse.ok){
+      throw new Error(
+        "TRX 查询失败，HTTP " + accountResponse.status
+      );
     }
 
-    const address = document.createElement("div");
-    address.className = "address";
-    address.textContent = item.address;
-
-    card.append(title,address);
-
-    if(item.status === "found"){
-      const balance = document.createElement("div");
-      balance.textContent =
-        "TRX："+item.trx+" | USDT："+item.usdt;
-      card.append(balance);
-    }else{
-      const error = document.createElement("div");
-      error.textContent = item.message;
-      card.append(error);
+    if(!tokenResponse.ok){
+      throw new Error(
+        "USDT 查询失败，HTTP " + tokenResponse.status
+      );
     }
 
-    container.append(card);
-  }
-}
+    const accountJSON = await accountResponse.json();
+    const tokenJSON = await tokenResponse.json();
 
-function updateStats(total){
-  $("total").textContent = total;
+    const account =
+      accountJSON.data && accountJSON.data.length
+        ? accountJSON.data[0]
+        : {};
 
-  $("found").textContent =
-    results.filter(x=>x.status==="found").length;
+    const trx = Number(account.balance || 0) / 1000000;
 
-  $("failed").textContent =
-    results.filter(x=>x.status==="error").length;
-}
+    let usdtRaw = "0";
 
-// -----------------------------
-// 自动检测
-// -----------------------------
+    if(tokenJSON.data && tokenJSON.data.length){
+      const tokenRow = tokenJSON.data.find(row =>
+        Object.keys(row).some(key =>
+          key.toLowerCase() === USDT_CONTRACT.toLowerCase()
+        )
+      );
 
-$("scanBtn").addEventListener("click",async()=>{
-  if(!walletAddress){
-    alert("请先连接自己的TronLink钱包。");
-    return;
-  }
-
-  const addresses = [
-    ...new Set(
-      $("addresses").value
-        .split(/\r?\n/)
-        .map(x=>x.trim())
-        .filter(Boolean)
-    )
-  ];
-
-  if(!addresses.length){
-    alert("请先添加自己的公开钱包地址。");
-    return;
-  }
-
-  const invalid = addresses.filter(x=>!validAddress(x));
-
-  if(invalid.length){
-    alert(
-      "发现格式不正确的地址，请检查输入。第一个错误："+invalid[0]
-    );
-    return;
-  }
-
-  results = [];
-  $("progress").textContent = "开始检测……";
-
-  for(let i=0;i<addresses.length;i++){
-    const address = addresses[i];
-
-    $("progress").textContent =
-      "正在检测 "+(i+1)+"/"+addresses.length+
-      "\n"+address;
-
-    const item = {
-      address,
-      status:"checking",
-      trx:0,
-      usdt:0,
-      message:""
-    };
-
-    try{
-      const balance = await getBalance(address);
-
-      item.trx = balance.trx;
-      item.usdt = balance.usdt;
-
-      item.status =
-        balance.trx > 0 || balance.usdt > 0
-          ? "found"
-          : "zero";
-
-    }catch(error){
-      item.status = "error";
-      item.message = error.message;
+      if(tokenRow){
+        const key = Object.keys(tokenRow).find(
+          key => key.toLowerCase() === USDT_CONTRACT.toLowerCase()
+        );
+        if(key) usdtRaw = tokenRow[key] || "0";
+      }
     }
 
-    results.push(item);
-    renderResults();
-    updateStats(addresses.length);
+    const usdt = Number(usdtRaw) / 1000000;
 
-    await new Promise(resolve=>setTimeout(resolve,400));
+    output.innerHTML =
+      '<span class="good">余额查询完成</span><br>' +
+      '<span class="small">授权地址</span><br>' +
+      '<span class="address">' + escapeHTML(address) + '</span>' +
+      '<p>TRX 余额</p>' +
+      '<div class="balance">' + trx.toLocaleString(
+        "en-US",{maximumFractionDigits:6}
+      ) + ' TRX</div>' +
+      '<p>USDT 余额（TRC20）</p>' +
+      '<div class="balance">' + usdt.toLocaleString(
+        "en-US",{maximumFractionDigits:6}
+      ) + ' USDT</div>' +
+      '<p class="small">数据来自 TronGrid。查询结果可能受节点同步和 API 限流影响。</p>';
+
+  }catch(error){
+    output.innerHTML =
+      '<span class="bad">查询失败</span><br>' +
+      escapeHTML(error.message);
+  }finally{
+    button.disabled = !connectedAddress;
   }
-
-  $("progress").textContent = "检测完成";
-});
-
-// -----------------------------
-// 导出CSV
-// -----------------------------
-
-$("exportBtn").addEventListener("click",()=>{
-  const rows = [
-    ["地址","TRX","USDT","状态","错误信息"]
-  ];
-
-  results.forEach(item=>{
-    if(item.status === "zero") return;
-
-    rows.push([
-      item.address,
-      item.trx,
-      item.usdt,
-      item.status === "found" ? "有余额" : "查询失败",
-      item.message
-    ]);
-  });
-
-  if(rows.length === 1){
-    alert("没有可导出的记录");
-    return;
-  }
-
-  const csv = "\uFEFF"+rows.map(row=>
-    row.map(value=>
-      '"'+String(value ?? "").replace(/"/g,'""')+'"'
-    ).join(",")
-  ).join("\r\n");
-
-  const blob = new Blob([csv],{
-    type:"text/csv;charset=utf-8"
-  });
-
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-
-  a.href = url;
-  a.download = "TRON检测结果.csv";
-  a.click();
-
-  URL.revokeObjectURL(url);
-});
+}
 </script>
 </body>
 </html>
