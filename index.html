@@ -4,8 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-<title>BIP39 批量验证工具</title>
+<title>BIP39 单词验证工具</title>
 
 <style>
 
@@ -16,224 +15,147 @@
 body {
     margin: 0;
     padding: 20px;
-    background: #101827;
+    background: #0f172a;
     color: #ffffff;
     font-family: Arial, sans-serif;
 }
 
 .container {
-    max-width: 1200px;
+    max-width: 900px;
     margin: auto;
 }
 
 h2 {
     text-align: center;
-    margin-bottom: 25px;
+    font-size: 24px;
 }
 
 .panel {
     background: #1e293b;
-    padding: 22px;
+    padding: 18px;
     border-radius: 12px;
-    margin-bottom: 16px;
+    margin-bottom: 15px;
 }
 
-.tip {
-    color: #94a3b8;
-    font-size: 15px;
-    line-height: 1.8;
-}
-
-/* 输入框 */
-
-.editor {
-    width: 100%;
-    height: 380px;
-    overflow-y: auto;
-    padding: 16px;
-    background: #151927;
-    border: 1px solid #334155;
-    border-radius: 10px;
-    color: #ffffff;
-    font-family: monospace;
-    font-size: 16px;
-    line-height: 1.9;
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-    outline: none;
-}
-
-.editor:focus {
-    border-color: #5267ed;
-}
-
-.editor:empty::before {
-    content: attr(data-placeholder);
-    color: #64748b;
-    pointer-events: none;
-}
-
-/* 验证通过 */
-
-.valid-line {
-    background: rgba(34, 197, 94, .15);
-    color: #86efac;
-    border-radius: 5px;
-}
-
-/* 验证失败 */
-
-.invalid-line {
-    background: rgba(239, 68, 68, .15);
-    color: #fca5a5;
-    border-radius: 5px;
-}
-
-/* 按钮 */
-
-.buttons {
+.tabs {
     display: flex;
-    gap: 12px;
-    margin-top: 20px;
+    gap: 10px;
+    margin-bottom: 15px;
 }
 
 button {
     flex: 1;
-    padding: 17px 10px;
+    padding: 14px;
     border: none;
-    border-radius: 9px;
+    border-radius: 8px;
+    background: #334155;
     color: white;
-    font-size: 16px;
+    font-size: 15px;
     cursor: pointer;
-    transition: .2s;
 }
 
-button:hover {
-    opacity: .85;
+button.active {
+    background: #2563eb;
 }
 
 button:disabled {
-    opacity: .5;
+    opacity: 0.5;
     cursor: not-allowed;
 }
 
+textarea {
+    width: 100%;
+    min-height: 280px;
+    padding: 15px;
+    background: #111827;
+    border: 1px solid #334155;
+    border-radius: 9px;
+    color: white;
+    font-size: 16px;
+    line-height: 1.8;
+    resize: vertical;
+}
+
+.buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+}
+
 .start {
-    background: #4f59df;
+    background: #2563eb;
 }
 
 .clear {
     background: #475569;
 }
 
-/* 进度条 */
-
-.progress {
-    width: 100%;
-    height: 9px;
-    margin-top: 18px;
-    background: #334155;
-    border-radius: 10px;
-    overflow: hidden;
-}
-
-#progressBar {
-    height: 100%;
-    width: 0%;
-    background: #4ac65a;
-    transition: width .2s;
-}
-
-#status {
-    color: #94a3b8;
-    font-size: 14px;
-    line-height: 1.8;
-}
-
-/* 统计区域 */
-
 .stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 12px;
+    gap: 10px;
 }
 
 .stat {
     text-align: center;
-    background: #151927;
-    padding: 20px 5px;
-    border-radius: 10px;
+    padding: 16px 5px;
+    background: #111827;
+    border-radius: 9px;
 }
 
 .number {
     display: block;
-    font-size: 32px;
-    margin-top: 12px;
+    font-size: 28px;
+    margin-top: 10px;
 }
 
 .green {
-    color: #65d477;
+    color: #4ade80;
 }
 
 .red {
     color: #f87171;
 }
 
-/* 颜色说明 */
+.result {
+    background: #111827;
+    padding: 18px;
+    border-left: 5px solid #22c55e;
+    border-radius: 10px;
+    margin-bottom: 12px;
+}
 
-.legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 20px;
+.words {
+    color: #86efac;
+    margin-top: 12px;
+    line-height: 1.8;
+    font-family: monospace;
+    word-break: break-word;
+}
+
+.progress {
+    background: #334155;
+    height: 8px;
+    border-radius: 10px;
+    overflow: hidden;
     margin-top: 15px;
+}
+
+#progressBar {
+    height: 100%;
+    width: 0%;
+    background: #22c55e;
+    transition: width 0.2s;
+}
+
+.tip, #status {
+    color: #94a3b8;
     font-size: 14px;
+    line-height: 1.8;
 }
 
-.legend-item {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.dot {
-    width: 11px;
-    height: 11px;
-    border-radius: 50%;
-}
-
-.green-dot {
-    background: #4ade80;
-}
-
-.red-dot {
-    background: #f87171;
-}
-
-/* 手机适配 */
-
-@media(max-width: 600px) {
-
-    body {
-        padding: 10px;
-    }
-
-    .panel {
-        padding: 13px;
-    }
-
-    .editor {
-        height: 300px;
-        font-size: 14px;
-    }
-
-    button {
-        padding: 14px 5px;
-        font-size: 14px;
-    }
-
-    .number {
-        font-size: 26px;
-    }
-
+.hidden {
+    display: none;
 }
 
 </style>
@@ -243,102 +165,97 @@ button:disabled {
 
 <div class="container">
 
-    <h2>BIP39 批量验证工具</h2>
+    <h2>BIP39 单词验证工具</h2>
+
+    <div class="tabs">
+
+        <button id="batchTab" class="active"
+        onclick="switchMode('batch')">
+            批量验证
+        </button>
+
+        <button id="testTab"
+        onclick="switchMode('test')">
+            公开测试
+        </button>
+
+    </div>
 
     <div class="panel">
 
-        <p class="tip">
-            每组12个单词，每组之间空一行。
-            验证完成后自动标记颜色。
-            请勿输入真实钱包助记词。
-        </p>
+        <div id="batchArea">
 
-        <!-- 支持颜色显示的输入区域 -->
+            <p class="tip">
+                每组12个单词，每组之间空一行。
+                请勿输入真实钱包助记词。
+            </p>
 
-        <div id="input"
-             class="editor"
-             contenteditable="plaintext-only"
-             spellcheck="false"
-             autocapitalize="off"
-             autocomplete="off"
-             role="textbox"
-             aria-multiline="true"
-             aria-label="测试单词输入框"
-             data-placeholder="在这里批量粘贴需要验证的测试单词"></div>
+            <textarea id="input"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="在这里输入需要验证的测试单词"></textarea>
 
-        <div class="legend">
+        </div>
 
-            <div class="legend-item">
+        <div id="testArea" class="hidden">
 
-                <span class="dot green-dot"></span>
-
-                <span class="green">校验通过</span>
-
-            </div>
-
-            <div class="legend-item">
-
-                <span class="dot red-dot"></span>
-
-                <span class="red">校验失败</span>
-
-            </div>
+            <p class="tip">
+                此模式使用固定的公开 BIP39 测试向量，
+                有效结果下方将显示完整12个单词。
+            </p>
 
         </div>
 
         <div class="buttons">
 
-            <button class="start"
-                    id="startBtn"
-                    onclick="startCheck()">
+            <button class="start" id="startBtn"
+            onclick="startCheck()">
                 开始验证
             </button>
 
-            <button class="clear"
-                    id="clearBtn"
-                    onclick="clearAll()">
+            <button class="clear" id="clearBtn"
+            onclick="clearAll()">
                 一键清空
             </button>
 
         </div>
 
         <div class="progress">
-
             <div id="progressBar"></div>
-
         </div>
 
         <p id="status">等待验证</p>
 
     </div>
 
-    <!-- 统计区域 -->
-
     <div class="panel stats">
 
         <div class="stat">
-
             总组数
-
             <span class="number" id="total">0</span>
-
         </div>
 
         <div class="stat">
-
             有效
-
             <span class="number green" id="valid">0</span>
-
         </div>
 
         <div class="stat">
-
             无效
-
             <span class="number red" id="invalid">0</span>
-
         </div>
+
+    </div>
+
+    <div class="panel">
+
+        <h3 class="green">有效验证结果</h3>
+
+        <p class="tip">
+            无效结果自动隐藏
+        </p>
+
+        <div id="results"></div>
 
     </div>
 
@@ -346,29 +263,60 @@ button:disabled {
 
 <script>
 
-// ====================================
-// 全局变量
-// ====================================
-
+let mode = "batch";
+let wordMap = null;
 let running = false;
 
-let wordMap = null;
-
-let marked = false;
-
 const WORDLIST_URL =
-    "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
+"https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
+
+// 固定公开测试词组
+const TEST_GROUPS = Object.freeze([
+
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon",
+
+    "legal winner thank year wave sausage worth useful legal winner thank yellow",
+
+    "letter advice cage absurd amount doctor acoustic avoid letter advice cage above",
+
+    "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo wrong"
+
+]);
 
 function $(id) {
-
     return document.getElementById(id);
+}
+
+// 切换验证模式
+function switchMode(nextMode) {
+
+    if (running) return;
+
+    mode = nextMode;
+
+    $("batchTab").classList.toggle(
+        "active", mode === "batch"
+    );
+
+    $("testTab").classList.toggle(
+        "active", mode === "test"
+    );
+
+    $("batchArea").classList.toggle(
+        "hidden", mode !== "batch"
+    );
+
+    $("testArea").classList.toggle(
+        "hidden", mode !== "test"
+    );
+
+    resetResults();
 
 }
 
-// ====================================
-// 加载标准词库
-// ====================================
-
+// 加载2048个标准单词
 async function loadWordlist() {
 
     if (wordMap) return;
@@ -376,47 +324,29 @@ async function loadWordlist() {
     const response = await fetch(WORDLIST_URL);
 
     if (!response.ok) {
-
         throw new Error("标准词库加载失败");
-
     }
 
     const content = await response.text();
 
     const words = content.trim().split(/\s+/);
 
-    if (
-
-        words.length !== 2048 ||
-
-        new Set(words).size !== 2048
-
-    ) {
-
-        throw new Error("词库格式错误");
-
+    if (words.length !== 2048 ||
+        new Set(words).size !== 2048) {
+        throw new Error("词库格式不正确");
     }
 
     wordMap = new Map(
-
-        words.map(
-            (word, index) => [word, index]
-        )
-
+        words.map((word, index) => [word, index])
     );
 
 }
 
-// ====================================
-// BIP39 校验和验证
-// ====================================
-
+// BIP39 格式校验
 async function validateGroup(words) {
 
     if (words.length !== 12) {
-
         return false;
-
     }
 
     let bits = "";
@@ -426,16 +356,10 @@ async function validateGroup(words) {
         const index = wordMap.get(word);
 
         if (index === undefined) {
-
             return false;
-
         }
 
-        bits += index
-
-            .toString(2)
-
-            .padStart(11, "0");
+        bits += index.toString(2).padStart(11, "0");
 
     }
 
@@ -444,374 +368,179 @@ async function validateGroup(words) {
     for (let i = 0; i < 16; i++) {
 
         entropy[i] = parseInt(
-
             bits.slice(i * 8, i * 8 + 8),
-
             2
-
         );
 
     }
 
     const hash = new Uint8Array(
-
-        await crypto.subtle.digest(
-
-            "SHA-256",
-
-            entropy
-
-        )
-
+        await crypto.subtle.digest("SHA-256", entropy)
     );
 
     const checksum = hash[0]
-
         .toString(2)
-
         .padStart(8, "0")
-
         .slice(0, 4);
 
     return checksum === bits.slice(128);
 
 }
 
-// ====================================
-// 解析单行内容
-// ====================================
+// 清除统计和显示结果
+function resetResults() {
 
-function normalizeLine(line) {
-
-    return line
-
-        .normalize("NFKD")
-
-        .replace(
-            /^\s*第\s*\d+\s*组\s*[:：]?\s*/,
-            ""
-        )
-
-        .trim()
-
-        .toLowerCase()
-
-        .replace(/\s+/g, " ");
-
-}
-
-// ====================================
-// 重置统计
-// ====================================
-
-function resetStats() {
-
+    $("results").innerHTML = "";
     $("total").textContent = 0;
-
     $("valid").textContent = 0;
-
     $("invalid").textContent = 0;
-
     $("progressBar").style.width = "0%";
+    $("status").textContent = "等待验证";
 
 }
 
-// ====================================
-// 控制运行状态
-// ====================================
-
-function setBusy(busy) {
-
-    running = busy;
-
-    $("startBtn").disabled = busy;
-
-    $("clearBtn").disabled = busy;
-
-    $("input").contentEditable = busy
-
-        ? "false"
-
-        : "plaintext-only";
-
-}
-
-// ====================================
 // 开始验证
-// ====================================
-
 async function startCheck() {
 
     if (running) return;
 
-    const editor = $("input");
+    if (mode === "batch" && !$("input").value.trim()) {
 
-    const originalText = editor.innerText;
-
-    if (!originalText.trim()) {
-
-        $("status").textContent =
-            "请先输入需要验证的单词";
-
+        $("status").textContent = "请先输入测试单词";
         return;
 
     }
 
-    const lines = originalText.split(/\r?\n/);
+    running = true;
 
-    const total = lines.filter(
+    $("startBtn").disabled = true;
+    $("clearBtn").disabled = true;
+    $("batchTab").disabled = true;
+    $("testTab").disabled = true;
+    $("input").disabled = true;
 
-        line => normalizeLine(line).length > 0
-
-    ).length;
-
-    if (total === 0) {
-
-        $("status").textContent =
-            "没有需要验证的词组";
-
-        return;
-
-    }
-
-    resetStats();
-
-    setBusy(true);
-
-    $("total").textContent = total;
-
-    let validCount = 0;
-
-    let invalidCount = 0;
-
-    let processed = 0;
-
-    const fragment = document.createDocumentFragment();
+    resetResults();
 
     try {
 
-        if (!globalThis.crypto?.subtle) {
-
-            throw new Error(
-                "请使用支持 Web Crypto 的 HTTPS 网页"
-            );
-
-        }
-
-        $("status").textContent =
-            "正在加载标准词库...";
+        $("status").textContent = "正在加载词库...";
 
         await loadWordlist();
 
-        for (let i = 0; i < lines.length; i++) {
+        const groups = mode === "test"
+            ? TEST_GROUPS
+            : $("input").value
+                .trim()
+                .split(/\r?\n\s*\r?\n/)
+                .map(group => group.trim())
+                .filter(Boolean);
 
-            const originalLine = lines[i];
+        let validCount = 0;
+        let invalidCount = 0;
 
-            const normalized = normalizeLine(originalLine);
+        $("total").textContent = groups.length;
 
-            const span = document.createElement("span");
+        for (let i = 0; i < groups.length; i++) {
 
-            span.textContent = originalLine;
+            const words = groups[i]
+                .normalize("NFKD")
+                .split(/\s+/);
 
-            if (normalized) {
+            const isValid = await validateGroup(words);
 
-                const words = normalized.split(/\s+/);
+            if (isValid) {
 
-                const isValid =
-                    await validateGroup(words);
+                validCount++;
 
-                if (isValid) {
+                const card = document.createElement("div");
+                card.className = "result";
 
-                    validCount++;
+                const title = document.createElement("div");
 
-                    span.className = "valid-line";
+                title.textContent =
+                    "第 " + (i + 1) +
+                    " 组：有效 ✓ BIP39 校验通过";
 
-                } else {
+                card.appendChild(title);
 
-                    invalidCount++;
+                // 仅展示固定公开测试向量
+                if (mode === "test") {
 
-                    span.className = "invalid-line";
+                    const content =
+                        document.createElement("div");
+
+                    content.className = "words";
+
+                    content.textContent = TEST_GROUPS[i];
+
+                    card.appendChild(content);
 
                 }
 
-                processed++;
+                $("results").appendChild(card);
 
-                $("valid").textContent = validCount;
+            } else {
 
-                $("invalid").textContent = invalidCount;
-
-                $("progressBar").style.width =
-
-                    (processed / total * 100) + "%";
-
-                $("status").textContent =
-
-                    "正在验证 " +
-
-                    processed +
-
-                    " / " +
-
-                    total;
+                // 无效结果不显示
+                invalidCount++;
 
             }
 
-            // 保留原始内容和顺序
+            $("valid").textContent = validCount;
+            $("invalid").textContent = invalidCount;
 
-            fragment.appendChild(span);
+            $("progressBar").style.width =
+                ((i + 1) / groups.length * 100) + "%";
 
-            if (i < lines.length - 1) {
-
-                fragment.appendChild(
-                    document.createTextNode("\n")
-                );
-
-            }
-
-            if (i % 50 === 0) {
-
-                await new Promise(resolve =>
-
-                    setTimeout(resolve, 0)
-
-                );
-
-            }
+            $("status").textContent =
+                "正在验证 " + (i + 1) +
+                " / " + groups.length;
 
         }
 
-        // 在原输入区域显示颜色标记
-
-        editor.replaceChildren(fragment);
-
-        marked = true;
+        if (mode === "batch") {
+            $("input").value = "";
+        }
 
         $("status").textContent =
+            "验证完成！有效 " + validCount +
+            " 组，已隐藏无效结果 " +
+            invalidCount + " 组。";
 
-            "验证完成！有效 " +
+        if (validCount === 0) {
 
-            validCount +
+            $("results").textContent =
+                "没有通过校验的词组";
 
-            " 组，无效 " +
-
-            invalidCount +
-
-            " 组。已完成颜色标记。";
+        }
 
     } catch (error) {
 
-        resetStats();
-
         $("status").textContent =
-
             "验证失败：" + error.message;
 
     } finally {
 
-        setBusy(false);
+        running = false;
+
+        $("startBtn").disabled = false;
+        $("clearBtn").disabled = false;
+        $("batchTab").disabled = false;
+        $("testTab").disabled = false;
+        $("input").disabled = false;
 
     }
 
 }
 
-// ====================================
-// 修改输入后取消旧验证标记
-// ====================================
-
-$("input").addEventListener("input", function () {
-
-    if (running) return;
-
-    if (marked) {
-
-        this.querySelectorAll(
-            ".valid-line, .invalid-line"
-        ).forEach(element => {
-
-            element.classList.remove(
-                "valid-line",
-                "invalid-line"
-            );
-
-        });
-
-        marked = false;
-
-    }
-
-    resetStats();
-
-    $("status").textContent =
-        "输入内容已修改，请重新验证";
-
-});
-
-// ====================================
-// 粘贴时仅保留纯文本
-// ====================================
-
-$("input").addEventListener("paste", function (event) {
-
-    if (running) {
-
-        event.preventDefault();
-
-        return;
-
-    }
-
-    event.preventDefault();
-
-    const text =
-        event.clipboardData.getData("text/plain");
-
-    const selection = window.getSelection();
-
-    if (!selection || !selection.rangeCount) {
-
-        return;
-
-    }
-
-    const range = selection.getRangeAt(0);
-
-    if (!this.contains(range.commonAncestorContainer)) {
-
-        return;
-
-    }
-
-    range.deleteContents();
-
-    const node = document.createTextNode(text);
-
-    range.insertNode(node);
-
-    range.setStartAfter(node);
-
-    range.collapse(true);
-
-    selection.removeAllRanges();
-
-    selection.addRange(range);
-
-    this.dispatchEvent(new Event("input"));
-
-});
-
-// ====================================
 // 一键清空
-// ====================================
-
 function clearAll() {
 
     if (running) return;
 
-    $("input").replaceChildren();
+    $("input").value = "";
 
-    marked = false;
-
-    resetStats();
+    resetResults();
 
     $("status").textContent = "已清空";
 
@@ -819,5 +548,250 @@ function clearAll() {
 
 </script>
 
+<style>
+.verify-panel {
+  max-width: 900px;
+  margin: 20px auto;
+  padding: 22px;
+  background: #1c293b;
+  border-radius: 14px;
+}
+
+.verify-success {
+  color: #22c55e;
+  padding: 12px;
+  margin: 8px 0;
+  background: #101827;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.verify-error {
+  color: #ff6464;
+  padding: 12px;
+  margin: 8px 0;
+  background: #101827;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+</style>
+
+<div class="verify-panel">
+
+  <h2>批量单词验证</h2>
+
+  <p>每行输入一组12个单词，支持空行分隔。</p>
+
+  <textarea id="batchInput"
+    placeholder="在这里批量粘贴需要验证的单词，每行一组"></textarea>
+
+  <button onclick="verifyBatch()">批量验证</button>
+
+  <button onclick="copyValid()">复制正确分组</button>
+
+  <button onclick="clearBatch()">清空</button>
+
+  <p id="verifyStatus">等待输入</p>
+
+  <div id="verifyResult"></div>
+
+</div>
+
+<script>
+
+let validGroups = [];
+
+function verifyBatch() {
+
+  const input = document
+    .getElementById('batchInput')
+    .value.trim();
+
+  const result = document
+    .getElementById('verifyResult');
+
+  const status = document
+    .getElementById('verifyStatus');
+
+  result.innerHTML = '';
+
+  validGroups = [];
+
+  if (!input) {
+    status.textContent = '请先输入单词';
+    return;
+  }
+
+  const dictionary = new Set(parseWords());
+
+  if (dictionary.size === 0) {
+    status.textContent = '请先输入原始单词库';
+    return;
+  }
+
+  // 自动去除组别编号及空行
+
+  const lines = input
+    .split(/\r?\n/)
+    .map(line => line
+      .replace(/^\s*第\s*\d+\s*组\s*[:：]?\s*/, '')
+      .trim()
+    )
+    .filter(Boolean);
+
+  let success = 0;
+  let failed = 0;
+
+  const seen = new Set();
+
+  lines.forEach((line, index) => {
+
+    const items = line
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const errors = [];
+
+    if (items.length !== 12) {
+      errors.push(
+        '单词数量错误：' + items.length + '/12'
+      );
+    }
+
+    if (new Set(items).size !== items.length) {
+      errors.push('组内存在重复单词');
+    }
+
+    const unknown = items.filter(
+      word => !dictionary.has(word)
+    );
+
+    if (unknown.length > 0) {
+      errors.push(
+        '词库中不存在：' + unknown.join(', ')
+      );
+    }
+
+    const key = [...items].sort().join(' ');
+
+    if (seen.has(key)) {
+      errors.push('重复分组');
+    }
+
+    seen.add(key);
+
+    const div = document.createElement('div');
+
+    if (errors.length === 0) {
+
+      success++;
+
+      validGroups.push(items.join(' '));
+
+      div.className = 'verify-success';
+
+      div.textContent =
+        '第 ' + (index + 1) + ' 组：格式正确\n' +
+        items.join(' ');
+
+    } else {
+
+      failed++;
+
+      div.className = 'verify-error';
+
+      div.textContent =
+        '第 ' + (index + 1) + ' 组：' +
+        errors.join('；');
+
+    }
+
+    div.style.whiteSpace = 'pre-wrap';
+
+    result.appendChild(div);
+
+  });
+
+  status.textContent =
+    '总计：' + lines.length +
+    ' 组 | 正确：' + success +
+    ' 组 | 错误：' + failed + ' 组';
+
+}
+
+// 复制正确分组，不包含编号
+
+async function copyValid() {
+
+  if (!validGroups.length) {
+    alert('没有可复制的正确分组');
+    return;
+  }
+
+  const text = validGroups.join('\n\n');
+
+  try {
+
+    await navigator.clipboard.writeText(text);
+
+  } catch {
+
+    const temp = document.createElement('textarea');
+
+    temp.value = text;
+
+    document.body.appendChild(temp);
+
+    temp.select();
+
+    const copied = document.execCommand('copy');
+
+    temp.remove();
+
+    if (!copied) {
+      alert('复制失败');
+      return;
+    }
+
+  }
+
+  document.getElementById('verifyStatus')
+    .textContent =
+      '复制成功：' + validGroups.length + ' 组';
+
+}
+
+// 清空批量验证区域
+
+function clearBatch() {
+
+  document.getElementById('batchInput').value = '';
+
+  document.getElementById('verifyResult').innerHTML = '';
+
+  document.getElementById('verifyStatus')
+    .textContent = '等待输入';
+
+  validGroups = [];
+
+}
+
+// 粘贴或输入后自动验证
+
+let verifyTimer;
+
+document.getElementById('batchInput')
+  .addEventListener('input', function () {
+
+    clearTimeout(verifyTimer);
+
+    verifyTimer = setTimeout(verifyBatch, 350);
+
+  });
+
+</script>
+
+    
 </body>
 </html>
