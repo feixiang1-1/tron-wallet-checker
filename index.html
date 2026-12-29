@@ -7,7 +7,6 @@
 <title>BIP39 单词验证工具</title>
 
 <style>
-
 * {
     box-sizing: border-box;
 }
@@ -37,7 +36,7 @@ h2 {
     margin-bottom: 15px;
 }
 
-.tabs {
+.tabs, .buttons {
     display: flex;
     gap: 10px;
     margin-bottom: 15px;
@@ -54,7 +53,7 @@ button {
     cursor: pointer;
 }
 
-button.active {
+button.active, .start {
     background: #2563eb;
 }
 
@@ -77,13 +76,7 @@ textarea {
 }
 
 .buttons {
-    display: flex;
-    gap: 10px;
     margin-top: 15px;
-}
-
-.start {
-    background: #2563eb;
 }
 
 .clear {
@@ -130,7 +123,7 @@ textarea {
     margin-top: 12px;
     line-height: 1.8;
     font-family: monospace;
-    word-break: break-word;
+    overflow-wrap: anywhere;
 }
 
 .progress {
@@ -158,6 +151,23 @@ textarea {
     display: none;
 }
 
+@media(max-width: 600px) {
+    body {
+        padding: 10px;
+    }
+
+    .panel {
+        padding: 12px;
+    }
+
+    button {
+        padding: 12px 8px;
+    }
+
+    textarea {
+        min-height: 220px;
+    }
+}
 </style>
 </head>
 
@@ -169,13 +179,14 @@ textarea {
 
     <div class="tabs">
 
-        <button id="batchTab" class="active"
-        onclick="switchMode('batch')">
+        <button id="batchTab"
+                class="active"
+                onclick="switchMode('batch')">
             批量验证
         </button>
 
         <button id="testTab"
-        onclick="switchMode('test')">
+                onclick="switchMode('test')">
             公开测试
         </button>
 
@@ -186,35 +197,38 @@ textarea {
         <div id="batchArea">
 
             <p class="tip">
-                每组12个单词，每组之间空一行。
+                每组12个单词，支持换行及空行分隔。
                 请勿输入真实钱包助记词。
             </p>
 
             <textarea id="input"
-            autocomplete="off"
-            spellcheck="false"
-            placeholder="在这里输入需要验证的测试单词"></textarea>
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      placeholder="在这里批量输入测试单词"></textarea>
 
         </div>
 
         <div id="testArea" class="hidden">
 
             <p class="tip">
-                此模式使用固定的公开 BIP39 测试向量，
-                有效结果下方将显示完整12个单词。
+                已完成的批量校验统计将继续保留。
+                点击开始验证可运行固定公开测试向量。
             </p>
 
         </div>
 
         <div class="buttons">
 
-            <button class="start" id="startBtn"
-            onclick="startCheck()">
+            <button class="start"
+                    id="startBtn"
+                    onclick="startCheck()">
                 开始验证
             </button>
 
-            <button class="clear" id="clearBtn"
-            onclick="clearAll()">
+            <button class="clear"
+                    id="clearBtn"
+                    onclick="clearAll()">
                 一键清空
             </button>
 
@@ -252,7 +266,8 @@ textarea {
         <h3 class="green">有效验证结果</h3>
 
         <p class="tip">
-            无效结果自动隐藏
+            无效结果自动隐藏。
+            固定公开测试向量显示完整单词。
         </p>
 
         <div id="results"></div>
@@ -268,9 +283,10 @@ let wordMap = null;
 let running = false;
 
 const WORDLIST_URL =
-"https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
+    "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
 
-// 固定公开测试词组
+// 固定公开测试向量
+
 const TEST_GROUPS = Object.freeze([
 
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
@@ -289,7 +305,8 @@ function $(id) {
     return document.getElementById(id);
 }
 
-// 切换验证模式
+// 切换页面时不再清空验证结果
+
 function switchMode(nextMode) {
 
     if (running) return;
@@ -312,11 +329,10 @@ function switchMode(nextMode) {
         "hidden", mode !== "test"
     );
 
-    resetResults();
-
 }
 
-// 加载2048个标准单词
+// 自动加载标准词库
+
 async function loadWordlist() {
 
     if (wordMap) return;
@@ -331,8 +347,10 @@ async function loadWordlist() {
 
     const words = content.trim().split(/\s+/);
 
-    if (words.length !== 2048 ||
-        new Set(words).size !== 2048) {
+    if (
+        words.length !== 2048 ||
+        new Set(words).size !== 2048
+    ) {
         throw new Error("词库格式不正确");
     }
 
@@ -342,7 +360,28 @@ async function loadWordlist() {
 
 }
 
-// BIP39 格式校验
+// 解析批量输入
+// 支持空行、普通换行及组别编号
+
+function parseGroups(text) {
+
+    return text
+        .normalize("NFKD")
+        .split(/\r?\n/)
+        .map(line => line
+            .replace(
+                /^\s*第\s*\d+\s*组\s*[:：]?\s*/,
+                ""
+            )
+            .trim()
+            .toLowerCase()
+        )
+        .filter(Boolean);
+
+}
+
+// BIP39 校验
+
 async function validateGroup(words) {
 
     if (words.length !== 12) {
@@ -359,7 +398,9 @@ async function validateGroup(words) {
             return false;
         }
 
-        bits += index.toString(2).padStart(11, "0");
+        bits += index
+            .toString(2)
+            .padStart(11, "0");
 
     }
 
@@ -375,7 +416,10 @@ async function validateGroup(words) {
     }
 
     const hash = new Uint8Array(
-        await crypto.subtle.digest("SHA-256", entropy)
+        await crypto.subtle.digest(
+            "SHA-256",
+            entropy
+        )
     );
 
     const checksum = hash[0]
@@ -387,55 +431,124 @@ async function validateGroup(words) {
 
 }
 
-// 清除统计和显示结果
+// 重置结果
+
 function resetResults() {
 
-    $("results").innerHTML = "";
+    $("results").replaceChildren();
+
     $("total").textContent = 0;
+
     $("valid").textContent = 0;
+
     $("invalid").textContent = 0;
+
     $("progressBar").style.width = "0%";
+
     $("status").textContent = "等待验证";
 
 }
 
+// 显示校验结果
+
+function addResult(index, publicVector) {
+
+    const card = document.createElement("div");
+
+    card.className = "result";
+
+    const title = document.createElement("div");
+
+    title.textContent =
+        "第 " + (index + 1) +
+        " 组：有效 ✓ BIP39 校验通过";
+
+    card.appendChild(title);
+
+    if (publicVector !== undefined) {
+
+        const content =
+            document.createElement("div");
+
+        content.className = "words";
+
+        content.textContent = publicVector;
+
+        card.appendChild(content);
+
+    }
+
+    $("results").appendChild(card);
+
+}
+
+// 控制按钮状态
+
+function setBusy(busy) {
+
+    running = busy;
+
+    [
+        "startBtn",
+        "clearBtn",
+        "batchTab",
+        "testTab",
+        "input"
+    ].forEach(id => {
+
+        $(id).disabled = busy;
+
+    });
+
+}
+
 // 开始验证
+
 async function startCheck() {
 
     if (running) return;
 
-    if (mode === "batch" && !$("input").value.trim()) {
+    const currentMode = mode;
 
-        $("status").textContent = "请先输入测试单词";
+    if (
+        currentMode === "batch" &&
+        !$("input").value.trim()
+    ) {
+
+        $("status").textContent =
+            "请先输入测试单词";
+
         return;
 
     }
 
-    running = true;
-
-    $("startBtn").disabled = true;
-    $("clearBtn").disabled = true;
-    $("batchTab").disabled = true;
-    $("testTab").disabled = true;
-    $("input").disabled = true;
+    setBusy(true);
 
     resetResults();
 
+    let completed = false;
+
     try {
 
-        $("status").textContent = "正在加载词库...";
+        if (!globalThis.crypto?.subtle) {
+
+            throw new Error(
+                "请使用支持 Web Crypto 的 HTTPS 网页"
+            );
+
+        }
+
+        $("status").textContent =
+            "正在加载标准词库...";
 
         await loadWordlist();
 
-        const groups = mode === "test"
+        const groups = currentMode === "test"
             ? TEST_GROUPS
-            : $("input").value
-                .trim()
-                .split(/\r?\n\s*\r?\n/)
-                .map(group => group.trim())
-                .filter(Boolean);
+            : parseGroups($("input").value);
 
         let validCount = 0;
+
         let invalidCount = 0;
 
         $("total").textContent = groups.length;
@@ -443,69 +556,53 @@ async function startCheck() {
         for (let i = 0; i < groups.length; i++) {
 
             const words = groups[i]
-                .normalize("NFKD")
+                .trim()
                 .split(/\s+/);
 
-            const isValid = await validateGroup(words);
+            const isValid =
+                await validateGroup(words);
 
             if (isValid) {
 
                 validCount++;
 
-                const card = document.createElement("div");
-                card.className = "result";
-
-                const title = document.createElement("div");
-
-                title.textContent =
-                    "第 " + (i + 1) +
-                    " 组：有效 ✓ BIP39 校验通过";
-
-                card.appendChild(title);
-
-                // 仅展示固定公开测试向量
-                if (mode === "test") {
-
-                    const content =
-                        document.createElement("div");
-
-                    content.className = "words";
-
-                    content.textContent = TEST_GROUPS[i];
-
-                    card.appendChild(content);
-
-                }
-
-                $("results").appendChild(card);
+                addResult(
+                    i,
+                    currentMode === "test"
+                        ? TEST_GROUPS[i]
+                        : undefined
+                );
 
             } else {
 
-                // 无效结果不显示
                 invalidCount++;
 
             }
 
-            $("valid").textContent = validCount;
-            $("invalid").textContent = invalidCount;
+            $("valid").textContent =
+                validCount;
+
+            $("invalid").textContent =
+                invalidCount;
 
             $("progressBar").style.width =
-                ((i + 1) / groups.length * 100) + "%";
+                ((i + 1) / groups.length * 100)
+                + "%";
 
             $("status").textContent =
-                "正在验证 " + (i + 1) +
-                " / " + groups.length;
+                "正在验证 " +
+                (i + 1) +
+                " / " +
+                groups.length;
 
-        }
-
-        if (mode === "batch") {
-            $("input").value = "";
         }
 
         $("status").textContent =
-            "验证完成！有效 " + validCount +
+            "验证完成！有效 " +
+            validCount +
             " 组，已隐藏无效结果 " +
-            invalidCount + " 组。";
+            invalidCount +
+            " 组。";
 
         if (validCount === 0) {
 
@@ -514,6 +611,8 @@ async function startCheck() {
 
         }
 
+        completed = true;
+
     } catch (error) {
 
         $("status").textContent =
@@ -521,19 +620,26 @@ async function startCheck() {
 
     } finally {
 
-        running = false;
+        setBusy(false);
 
-        $("startBtn").disabled = false;
-        $("clearBtn").disabled = false;
-        $("batchTab").disabled = false;
-        $("testTab").disabled = false;
-        $("input").disabled = false;
+        // 验证结束后自动切换页面
+        // 保留统计和验证结果
+
+        if (
+            completed &&
+            currentMode === "batch"
+        ) {
+
+            switchMode("test");
+
+        }
 
     }
 
 }
 
 // 一键清空
+
 function clearAll() {
 
     if (running) return;
@@ -542,256 +648,13 @@ function clearAll() {
 
     resetResults();
 
+    switchMode("batch");
+
     $("status").textContent = "已清空";
 
 }
 
 </script>
 
-<style>
-.verify-panel {
-  max-width: 900px;
-  margin: 20px auto;
-  padding: 22px;
-  background: #1c293b;
-  border-radius: 14px;
-}
-
-.verify-success {
-  color: #22c55e;
-  padding: 12px;
-  margin: 8px 0;
-  background: #101827;
-  border-radius: 8px;
-  overflow-wrap: anywhere;
-}
-
-.verify-error {
-  color: #ff6464;
-  padding: 12px;
-  margin: 8px 0;
-  background: #101827;
-  border-radius: 8px;
-  overflow-wrap: anywhere;
-}
-</style>
-
-<div class="verify-panel">
-
-  <h2>批量单词验证</h2>
-
-  <p>每行输入一组12个单词，支持空行分隔。</p>
-
-  <textarea id="batchInput"
-    placeholder="在这里批量粘贴需要验证的单词，每行一组"></textarea>
-
-  <button onclick="verifyBatch()">批量验证</button>
-
-  <button onclick="copyValid()">复制正确分组</button>
-
-  <button onclick="clearBatch()">清空</button>
-
-  <p id="verifyStatus">等待输入</p>
-
-  <div id="verifyResult"></div>
-
-</div>
-
-<script>
-
-let validGroups = [];
-
-function verifyBatch() {
-
-  const input = document
-    .getElementById('batchInput')
-    .value.trim();
-
-  const result = document
-    .getElementById('verifyResult');
-
-  const status = document
-    .getElementById('verifyStatus');
-
-  result.innerHTML = '';
-
-  validGroups = [];
-
-  if (!input) {
-    status.textContent = '请先输入单词';
-    return;
-  }
-
-  const dictionary = new Set(parseWords());
-
-  if (dictionary.size === 0) {
-    status.textContent = '请先输入原始单词库';
-    return;
-  }
-
-  // 自动去除组别编号及空行
-
-  const lines = input
-    .split(/\r?\n/)
-    .map(line => line
-      .replace(/^\s*第\s*\d+\s*组\s*[:：]?\s*/, '')
-      .trim()
-    )
-    .filter(Boolean);
-
-  let success = 0;
-  let failed = 0;
-
-  const seen = new Set();
-
-  lines.forEach((line, index) => {
-
-    const items = line
-      .toLowerCase()
-      .split(/\s+/)
-      .filter(Boolean);
-
-    const errors = [];
-
-    if (items.length !== 12) {
-      errors.push(
-        '单词数量错误：' + items.length + '/12'
-      );
-    }
-
-    if (new Set(items).size !== items.length) {
-      errors.push('组内存在重复单词');
-    }
-
-    const unknown = items.filter(
-      word => !dictionary.has(word)
-    );
-
-    if (unknown.length > 0) {
-      errors.push(
-        '词库中不存在：' + unknown.join(', ')
-      );
-    }
-
-    const key = [...items].sort().join(' ');
-
-    if (seen.has(key)) {
-      errors.push('重复分组');
-    }
-
-    seen.add(key);
-
-    const div = document.createElement('div');
-
-    if (errors.length === 0) {
-
-      success++;
-
-      validGroups.push(items.join(' '));
-
-      div.className = 'verify-success';
-
-      div.textContent =
-        '第 ' + (index + 1) + ' 组：格式正确\n' +
-        items.join(' ');
-
-    } else {
-
-      failed++;
-
-      div.className = 'verify-error';
-
-      div.textContent =
-        '第 ' + (index + 1) + ' 组：' +
-        errors.join('；');
-
-    }
-
-    div.style.whiteSpace = 'pre-wrap';
-
-    result.appendChild(div);
-
-  });
-
-  status.textContent =
-    '总计：' + lines.length +
-    ' 组 | 正确：' + success +
-    ' 组 | 错误：' + failed + ' 组';
-
-}
-
-// 复制正确分组，不包含编号
-
-async function copyValid() {
-
-  if (!validGroups.length) {
-    alert('没有可复制的正确分组');
-    return;
-  }
-
-  const text = validGroups.join('\n\n');
-
-  try {
-
-    await navigator.clipboard.writeText(text);
-
-  } catch {
-
-    const temp = document.createElement('textarea');
-
-    temp.value = text;
-
-    document.body.appendChild(temp);
-
-    temp.select();
-
-    const copied = document.execCommand('copy');
-
-    temp.remove();
-
-    if (!copied) {
-      alert('复制失败');
-      return;
-    }
-
-  }
-
-  document.getElementById('verifyStatus')
-    .textContent =
-      '复制成功：' + validGroups.length + ' 组';
-
-}
-
-// 清空批量验证区域
-
-function clearBatch() {
-
-  document.getElementById('batchInput').value = '';
-
-  document.getElementById('verifyResult').innerHTML = '';
-
-  document.getElementById('verifyStatus')
-    .textContent = '等待输入';
-
-  validGroups = [];
-
-}
-
-// 粘贴或输入后自动验证
-
-let verifyTimer;
-
-document.getElementById('batchInput')
-  .addEventListener('input', function () {
-
-    clearTimeout(verifyTimer);
-
-    verifyTimer = setTimeout(verifyBatch, 350);
-
-  });
-
-</script>
-
-    
 </body>
 </html>
