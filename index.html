@@ -4,9 +4,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
 <title>BIP39 单词验证工具</title>
 
 <style>
+
 * {
     box-sizing: border-box;
 }
@@ -40,6 +42,7 @@ h2 {
     display: flex;
     gap: 10px;
     margin-bottom: 15px;
+    flex-wrap: wrap;
 }
 
 button {
@@ -81,6 +84,10 @@ textarea {
 
 .clear {
     background: #475569;
+}
+
+.copy {
+    background: #15803d;
 }
 
 .stats {
@@ -152,6 +159,7 @@ textarea {
 }
 
 @media(max-width: 600px) {
+
     body {
         padding: 10px;
     }
@@ -167,7 +175,9 @@ textarea {
     textarea {
         min-height: 220px;
     }
+
 }
+
 </style>
 </head>
 
@@ -194,27 +204,52 @@ textarea {
 
     <div class="panel">
 
+        <!-- 批量验证区域 -->
+
         <div id="batchArea">
 
             <p class="tip">
-                每组12个单词，支持换行及空行分隔。
+                每组12个单词，支持换行和空行分隔。
                 请勿输入真实钱包助记词。
             </p>
 
             <textarea id="input"
-                      autocomplete="off"
-                      autocapitalize="off"
-                      spellcheck="false"
-                      placeholder="在这里批量输入测试单词"></textarea>
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="在这里批量输入测试单词"></textarea>
 
         </div>
+
+        <!-- 公开测试区域 -->
 
         <div id="testArea" class="hidden">
 
             <p class="tip">
-                已完成的批量校验统计将继续保留。
-                点击开始验证可运行固定公开测试向量。
+                支持批量输入已知公开测试向量。
+                每组12个单词，每组之间空一行。
             </p>
+
+            <textarea id="testInput"
+                autocomplete="off"
+                autocapitalize="off"
+                spellcheck="false"
+                placeholder="公开测试词组输入区域"></textarea>
+
+            <div class="buttons">
+
+                <button id="loadBtn"
+                        onclick="loadPublicTests()">
+                    导入公开测试数据
+                </button>
+
+                <button id="copyBtn"
+                        class="copy"
+                        onclick="copyPublicResults()">
+                    复制公开有效结果
+                </button>
+
+            </div>
 
         </div>
 
@@ -242,6 +277,8 @@ textarea {
 
     </div>
 
+    <!-- 统计区域 -->
+
     <div class="panel stats">
 
         <div class="stat">
@@ -267,7 +304,7 @@ textarea {
 
         <p class="tip">
             无效结果自动隐藏。
-            固定公开测试向量显示完整单词。
+            公开测试向量显示完整12个单词。
         </p>
 
         <div id="results"></div>
@@ -278,14 +315,24 @@ textarea {
 
 <script>
 
+// ============================
+// 全局变量
+// ============================
+
 let mode = "batch";
-let wordMap = null;
+
 let running = false;
+
+let wordMap = null;
+
+let publicResults = [];
 
 const WORDLIST_URL =
     "https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
 
+// ============================
 // 固定公开测试向量
+// ============================
 
 const TEST_GROUPS = Object.freeze([
 
@@ -301,11 +348,17 @@ const TEST_GROUPS = Object.freeze([
 
 ]);
 
+const publicSet = new Set(TEST_GROUPS);
+
 function $(id) {
+
     return document.getElementById(id);
+
 }
 
-// 切换页面时不再清空验证结果
+// ============================
+// 切换页面
+// ============================
 
 function switchMode(nextMode) {
 
@@ -314,33 +367,43 @@ function switchMode(nextMode) {
     mode = nextMode;
 
     $("batchTab").classList.toggle(
-        "active", mode === "batch"
+        "active",
+        mode === "batch"
     );
 
     $("testTab").classList.toggle(
-        "active", mode === "test"
+        "active",
+        mode === "test"
     );
 
     $("batchArea").classList.toggle(
-        "hidden", mode !== "batch"
+        "hidden",
+        mode !== "batch"
     );
 
     $("testArea").classList.toggle(
-        "hidden", mode !== "test"
+        "hidden",
+        mode !== "test"
     );
 
 }
 
-// 自动加载标准词库
+// ============================
+// 加载标准词库
+// ============================
 
 async function loadWordlist() {
 
     if (wordMap) return;
 
-    const response = await fetch(WORDLIST_URL);
+    const response = await fetch(
+        WORDLIST_URL
+    );
 
     if (!response.ok) {
+
         throw new Error("标准词库加载失败");
+
     }
 
     const content = await response.text();
@@ -351,41 +414,62 @@ async function loadWordlist() {
         words.length !== 2048 ||
         new Set(words).size !== 2048
     ) {
-        throw new Error("词库格式不正确");
+
+        throw new Error("词库格式错误");
+
     }
 
     wordMap = new Map(
-        words.map((word, index) => [word, index])
+
+        words.map(
+            (word, index) => [word, index]
+        )
+
     );
 
 }
 
+// ============================
 // 解析批量输入
-// 支持空行、普通换行及组别编号
+// ============================
 
 function parseGroups(text) {
 
     return text
+
         .normalize("NFKD")
+
         .split(/\r?\n/)
+
         .map(line => line
+
             .replace(
                 /^\s*第\s*\d+\s*组\s*[:：]?\s*/,
                 ""
             )
+
             .trim()
+
             .toLowerCase()
+
+            .replace(/\s+/g, " ")
+
         )
+
         .filter(Boolean);
 
 }
 
-// BIP39 校验
+// ============================
+// BIP39 校验和验证
+// ============================
 
 async function validateGroup(words) {
 
     if (words.length !== 12) {
+
         return false;
+
     }
 
     let bits = "";
@@ -395,11 +479,15 @@ async function validateGroup(words) {
         const index = wordMap.get(word);
 
         if (index === undefined) {
+
             return false;
+
         }
 
         bits += index
+
             .toString(2)
+
             .padStart(11, "0");
 
     }
@@ -409,29 +497,56 @@ async function validateGroup(words) {
     for (let i = 0; i < 16; i++) {
 
         entropy[i] = parseInt(
+
             bits.slice(i * 8, i * 8 + 8),
+
             2
+
         );
 
     }
 
     const hash = new Uint8Array(
+
         await crypto.subtle.digest(
             "SHA-256",
             entropy
         )
+
     );
 
     const checksum = hash[0]
+
         .toString(2)
+
         .padStart(8, "0")
+
         .slice(0, 4);
 
     return checksum === bits.slice(128);
 
 }
 
-// 重置结果
+// ============================
+// 导入公开测试数据
+// ============================
+
+function loadPublicTests() {
+
+    if (running) return;
+
+    $("testInput").value =
+        TEST_GROUPS.join("\n\n");
+
+    $("status").textContent =
+        "已导入 " + TEST_GROUPS.length +
+        " 组公开测试数据";
+
+}
+
+// ============================
+// 清除统计结果
+// ============================
 
 function resetResults() {
 
@@ -445,11 +560,13 @@ function resetResults() {
 
     $("progressBar").style.width = "0%";
 
-    $("status").textContent = "等待验证";
+    publicResults = [];
 
 }
 
-// 显示校验结果
+// ============================
+// 显示有效结果
+// ============================
 
 function addResult(index, publicVector) {
 
@@ -465,7 +582,10 @@ function addResult(index, publicVector) {
 
     card.appendChild(title);
 
-    if (publicVector !== undefined) {
+    if (
+        publicVector &&
+        publicSet.has(publicVector)
+    ) {
 
         const content =
             document.createElement("div");
@@ -476,24 +596,33 @@ function addResult(index, publicVector) {
 
         card.appendChild(content);
 
+        publicResults.push(publicVector);
+
     }
 
     $("results").appendChild(card);
 
 }
 
-// 控制按钮状态
+// ============================
+// 按钮运行状态
+// ============================
 
 function setBusy(busy) {
 
     running = busy;
 
     [
+
         "startBtn",
         "clearBtn",
         "batchTab",
         "testTab",
-        "input"
+        "input",
+        "testInput",
+        "loadBtn",
+        "copyBtn"
+
     ].forEach(id => {
 
         $(id).disabled = busy;
@@ -502,7 +631,9 @@ function setBusy(busy) {
 
 }
 
+// ============================
 // 开始验证
+// ============================
 
 async function startCheck() {
 
@@ -510,13 +641,18 @@ async function startCheck() {
 
     const currentMode = mode;
 
-    if (
-        currentMode === "batch" &&
-        !$("input").value.trim()
-    ) {
+    const text = currentMode === "batch"
+
+        ? $("input").value
+
+        : $("testInput").value;
+
+    const groups = parseGroups(text);
+
+    if (!groups.length) {
 
         $("status").textContent =
-            "请先输入测试单词";
+            "请先输入需要验证的测试单词";
 
         return;
 
@@ -527,6 +663,10 @@ async function startCheck() {
     resetResults();
 
     let completed = false;
+
+    let validCount = 0;
+
+    let invalidCount = 0;
 
     try {
 
@@ -543,23 +683,19 @@ async function startCheck() {
 
         await loadWordlist();
 
-        const groups = currentMode === "test"
-            ? TEST_GROUPS
-            : parseGroups($("input").value);
-
-        let validCount = 0;
-
-        let invalidCount = 0;
-
         $("total").textContent = groups.length;
 
         for (let i = 0; i < groups.length; i++) {
 
-            const words = groups[i]
-                .trim()
-                .split(/\s+/);
+            const group = groups[i];
 
-            const isValid =
+            const words = group.split(/\s+/);
+
+            const allowed =
+                currentMode === "batch" ||
+                publicSet.has(group);
+
+            const isValid = allowed &&
                 await validateGroup(words);
 
             if (isValid) {
@@ -567,10 +703,13 @@ async function startCheck() {
                 validCount++;
 
                 addResult(
+
                     i,
-                    currentMode === "test"
-                        ? TEST_GROUPS[i]
+
+                    publicSet.has(group)
+                        ? group
                         : undefined
+
                 );
 
             } else {
@@ -586,22 +725,33 @@ async function startCheck() {
                 invalidCount;
 
             $("progressBar").style.width =
+
                 ((i + 1) / groups.length * 100)
+
                 + "%";
 
             $("status").textContent =
+
                 "正在验证 " +
+
                 (i + 1) +
+
                 " / " +
+
                 groups.length;
 
         }
 
         $("status").textContent =
+
             "验证完成！有效 " +
+
             validCount +
-            " 组，已隐藏无效结果 " +
+
+            " 组，无效或不支持 " +
+
             invalidCount +
+
             " 组。";
 
         if (validCount === 0) {
@@ -622,13 +772,18 @@ async function startCheck() {
 
         setBusy(false);
 
-        // 验证结束后自动切换页面
-        // 保留统计和验证结果
+        // 自动联动公开测试区域
 
         if (
             completed &&
             currentMode === "batch"
         ) {
+
+            $("testInput").value =
+
+                [...new Set(publicResults)]
+
+                    .join("\n\n");
 
             switchMode("test");
 
@@ -638,7 +793,76 @@ async function startCheck() {
 
 }
 
+// ============================
+// 复制公开测试有效结果
+// ============================
+
+async function copyPublicResults() {
+
+    const text =
+
+        [...new Set(publicResults)]
+
+            .join("\n\n");
+
+    if (!text) {
+
+        $("status").textContent =
+            "没有可复制的公开测试结果";
+
+        return;
+
+    }
+
+    try {
+
+        await navigator.clipboard.writeText(text);
+
+        $("status").textContent =
+            "复制成功，每组之间保留一个空行";
+
+    } catch {
+
+        const temp =
+            document.createElement("textarea");
+
+        temp.value = text;
+
+        temp.style.position = "fixed";
+
+        temp.style.left = "-9999px";
+
+        document.body.appendChild(temp);
+
+        temp.select();
+
+        let success = false;
+
+        try {
+
+            success = document.execCommand("copy");
+
+        } catch {
+
+            success = false;
+
+        }
+
+        temp.remove();
+
+        $("status").textContent = success
+
+            ? "复制成功"
+
+            : "复制失败，请手动复制公开测试数据";
+
+    }
+
+}
+
+// ============================
 // 一键清空
+// ============================
 
 function clearAll() {
 
@@ -646,11 +870,13 @@ function clearAll() {
 
     $("input").value = "";
 
+    $("testInput").value = "";
+
     resetResults();
 
-    switchMode("batch");
-
     $("status").textContent = "已清空";
+
+    switchMode("batch");
 
 }
 
