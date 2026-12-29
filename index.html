@@ -4,11 +4,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
 <title>单词批量验证工具</title>
 
 <style>
-
 * {
     box-sizing: border-box;
 }
@@ -16,47 +14,52 @@
 body {
     margin: 0;
     padding: 20px;
-    background: #0f172a;
-    color: white;
+    background: #101827;
+    color: #ffffff;
     font-family: Arial, sans-serif;
 }
 
 .container {
-    max-width: 900px;
+    max-width: 1100px;
     margin: auto;
 }
 
 h2 {
     text-align: center;
+    font-size: 25px;
 }
 
 .panel {
     background: #1e293b;
-    padding: 18px;
+    padding: 20px;
     border-radius: 12px;
     margin-bottom: 15px;
 }
 
 .tabs, .buttons {
     display: flex;
-    gap: 10px;
+    gap: 12px;
     margin-bottom: 15px;
-    flex-wrap: wrap;
 }
 
 button {
     flex: 1;
-    padding: 14px;
+    padding: 15px 10px;
     border: none;
-    border-radius: 8px;
+    border-radius: 9px;
     background: #334155;
-    color: white;
-    font-size: 15px;
+    color: #ffffff;
+    font-size: 16px;
     cursor: pointer;
+    transition: .2s;
+}
+
+button:hover {
+    opacity: .85;
 }
 
 button.active, .start {
-    background: #2563eb;
+    background: #405ce5;
 }
 
 button:disabled {
@@ -70,15 +73,20 @@ button:disabled {
 
 textarea {
     width: 100%;
-    min-height: 280px;
-    padding: 15px;
-    background: #111827;
+    min-height: 300px;
+    padding: 18px;
+    background: #151927;
     border: 1px solid #334155;
-    border-radius: 9px;
+    border-radius: 10px;
     color: white;
     font-size: 16px;
-    line-height: 1.8;
+    line-height: 1.9;
     resize: vertical;
+    outline: none;
+}
+
+textarea:focus {
+    border-color: #405ce5;
 }
 
 .buttons {
@@ -88,52 +96,68 @@ textarea {
 .stats {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
+    gap: 12px;
 }
 
 .stat {
     text-align: center;
-    padding: 16px 5px;
-    background: #111827;
-    border-radius: 9px;
+    padding: 20px 5px;
+    background: #151927;
+    border-radius: 10px;
 }
 
 .number {
     display: block;
-    font-size: 28px;
-    margin-top: 10px;
+    font-size: 30px;
+    margin-top: 12px;
 }
 
 .green {
-    color: #4ade80;
+    color: #65d477;
 }
 
 .red {
     color: #f87171;
 }
 
+/* =========================
+   优化后的有效结果卡片
+   ========================= */
+
 .result {
-    background: #111827;
-    padding: 18px;
-    border-left: 5px solid #22c55e;
-    border-radius: 10px;
-    margin-bottom: 12px;
+    background: #28374e;
+    padding: 15px;
+    margin-bottom: 10px;
+    border: none;
+    border-radius: 7px;
+}
+
+.result-title {
+    font-size: 18px;
+    font-weight: bold;
+    color: #ffffff;
+    margin-bottom: 10px;
 }
 
 .words {
-    color: #86efac;
-    background: #0f172a;
-    padding: 12px;
-    border-radius: 8px;
-    margin-top: 12px;
+    color: #ffffff;
+    background: transparent;
+    padding: 0;
+    margin: 0;
+    font-size: 16px;
+    font-family: Arial, sans-serif;
     line-height: 1.8;
-    font-family: monospace;
     overflow-wrap: anywhere;
+}
+
+#results {
+    max-height: 650px;
+    overflow-y: auto;
 }
 
 .progress {
     background: #334155;
-    height: 8px;
+    height: 9px;
     border-radius: 10px;
     overflow: hidden;
     margin-top: 15px;
@@ -142,7 +166,7 @@ textarea {
 #progressBar {
     height: 100%;
     width: 0%;
-    background: #22c55e;
+    background: #4ac65a;
     transition: width .2s;
 }
 
@@ -162,16 +186,25 @@ textarea {
         padding: 12px;
     }
 
-    button {
-        padding: 12px 8px;
+    textarea {
+        min-height: 240px;
+        font-size: 14px;
     }
 
-    textarea {
-        min-height: 220px;
+    button {
+        font-size: 13px;
+        padding: 13px 5px;
+    }
+
+    .result-title {
+        font-size: 16px;
+    }
+
+    .words {
+        font-size: 14px;
     }
 
 }
-
 </style>
 </head>
 
@@ -180,6 +213,8 @@ textarea {
 <div class="container">
 
     <h2>单词批量验证工具</h2>
+
+    <!-- 模式切换 -->
 
     <div class="tabs">
 
@@ -200,6 +235,8 @@ textarea {
         </button>
 
     </div>
+
+    <!-- 输入区域 -->
 
     <div class="panel">
 
@@ -228,42 +265,35 @@ textarea {
         </div>
 
         <div class="progress">
-
             <div id="progressBar"></div>
-
         </div>
 
         <p id="status">等待验证</p>
 
     </div>
 
+    <!-- 统计区域 -->
+
     <div class="panel stats">
 
         <div class="stat">
-
             总组数
-
             <span class="number" id="total">0</span>
-
         </div>
 
         <div class="stat">
-
             有效
-
             <span class="number green" id="valid">0</span>
-
         </div>
 
         <div class="stat">
-
             无效
-
             <span class="number red" id="invalid">0</span>
-
         </div>
 
     </div>
+
+    <!-- 有效验证结果 -->
 
     <div class="panel">
 
@@ -282,9 +312,7 @@ textarea {
 // ====================================
 
 let mode = "normal";
-
 let running = false;
-
 let wordMap = null;
 
 const WORDLIST_URL =
@@ -305,33 +333,23 @@ const PUBLIC_VECTORS = new Set([
 ]);
 
 function $(id) {
-
     return document.getElementById(id);
-
 }
 
 // ====================================
-// 独立保存各模式状态
+// 创建独立状态
 // ====================================
 
 function createState() {
 
     return {
-
         input: "",
-
         total: 0,
-
         valid: 0,
-
         invalid: 0,
-
         progress: 0,
-
         status: "等待验证",
-
         results: []
-
     };
 
 }
@@ -349,18 +367,18 @@ const states = {
 const tips = {
 
     normal:
-        "检查普通英文单词的数量、格式和重复情况。每组12个单词。此模式不执行钱包助记词校验。",
+        "普通英文单词格式检查。每组12个单词，自动删除格式错误及重复分组。",
 
     batch:
-        "执行 BIP39 校验和验证，仅显示有效组别及统计。请勿输入真实钱包助记词。",
+        "BIP39 校验和验证，显示有效组别及统计。请勿输入真实钱包助记词。",
 
     test:
-        "手动输入已知公开测试向量。验证完成后自动保留有效公开测试词组。"
+        "手动输入已知公开测试向量，验证后自动保留有效公开测试词组。"
 
 };
 
 // ====================================
-// 切换模式
+// 切换验证模式
 // ====================================
 
 function switchMode(nextMode) {
@@ -372,18 +390,15 @@ function switchMode(nextMode) {
     mode = nextMode;
 
     $("normalTab").classList.toggle(
-        "active",
-        mode === "normal"
+        "active", mode === "normal"
     );
 
     $("batchTab").classList.toggle(
-        "active",
-        mode === "batch"
+        "active", mode === "batch"
     );
 
     $("testTab").classList.toggle(
-        "active",
-        mode === "test"
+        "active", mode === "test"
     );
 
     $("input").value = states[mode].input;
@@ -426,7 +441,7 @@ function parseGroups(text) {
 }
 
 // ====================================
-// 普通英文单词格式检查
+// 普通英文单词检查
 // ====================================
 
 function validateNormal(words) {
@@ -454,7 +469,7 @@ function validateNormal(words) {
 }
 
 // ====================================
-// 加载标准词库
+// 加载标准2048词库
 // ====================================
 
 async function loadWordlist() {
@@ -474,11 +489,8 @@ async function loadWordlist() {
     const words = content.trim().split(/\s+/);
 
     if (
-
         words.length !== 2048 ||
-
         new Set(words).size !== 2048
-
     ) {
 
         throw new Error("词库格式错误");
@@ -496,7 +508,7 @@ async function loadWordlist() {
 }
 
 // ====================================
-// BIP39 校验和
+// BIP39 校验
 // ====================================
 
 async function validateGroup(words) {
@@ -520,9 +532,7 @@ async function validateGroup(words) {
         }
 
         bits += index
-
             .toString(2)
-
             .padStart(11, "0");
 
     }
@@ -584,7 +594,7 @@ function renderStats() {
 }
 
 // ====================================
-// 显示结果
+// 优化后的有效结果显示
 // ====================================
 
 function renderResults() {
@@ -593,54 +603,55 @@ function renderResults() {
 
     const state = states[mode];
 
-    $("results").replaceChildren();
+    const results = $("results");
+
+    results.replaceChildren();
+
+    const fragment = document.createDocumentFragment();
 
     state.results.forEach(item => {
 
-        const card =
-            document.createElement("div");
+        const card = document.createElement("div");
 
         card.className = "result";
 
-        const title =
-            document.createElement("div");
+        // 第一行：组别编号
 
-        title.textContent =
+        const title = document.createElement("div");
 
-            "第 " + item.index +
+        title.className = "result-title";
 
-            " 组：" + item.message;
+        title.textContent = "第 " + item.index + " 组";
 
         card.appendChild(title);
 
-        if (item.displayWords) {
+        // 第二行：单词或校验状态
 
-            const content =
-                document.createElement("div");
+        const content = document.createElement("div");
 
-            content.className = "words";
+        content.className = "words";
 
-            content.textContent =
-                item.displayWords;
+        content.textContent =
+            item.displayWords || item.message;
 
-            card.appendChild(content);
+        card.appendChild(content);
 
-        }
-
-        $("results").appendChild(card);
+        fragment.appendChild(card);
 
     });
 
+    results.appendChild(fragment);
+
     if (
-
         state.progress === 100 &&
-
         state.valid === 0
-
     ) {
 
-        $("results").textContent =
-            "没有通过验证的词组";
+        results.textContent = "没有通过验证的词组";
+
+    } else if (state.total === 0) {
+
+        results.textContent = "暂无验证结果";
 
     }
 
@@ -657,15 +668,10 @@ function setBusy(busy) {
     [
 
         "normalTab",
-
         "batchTab",
-
         "testTab",
-
         "startBtn",
-
         "clearBtn",
-
         "input"
 
     ].forEach(id => {
@@ -745,6 +751,8 @@ async function startCheck() {
 
             let isValid = false;
 
+            // 普通单词模式
+
             if (currentMode === "normal") {
 
                 isValid = validateNormal(words)
@@ -753,7 +761,11 @@ async function startCheck() {
 
                 seen.add(group);
 
-            } else if (currentMode === "test") {
+            }
+
+            // 公开测试模式
+
+            else if (currentMode === "test") {
 
                 isValid = PUBLIC_VECTORS.has(group)
 
@@ -763,7 +775,11 @@ async function startCheck() {
 
                 seen.add(group);
 
-            } else {
+            }
+
+            // BIP39 校验模式
+
+            else {
 
                 isValid = await validateGroup(words);
 
@@ -779,13 +795,11 @@ async function startCheck() {
 
                     message: currentMode === "normal"
 
-                        ? "有效 ✓ 格式检查通过"
+                        ? "格式检查通过"
 
-                        : "有效 ✓ BIP39 校验通过"
+                        : "BIP39 校验通过"
 
                 };
-
-                // 普通单词格式检查模式
 
                 if (currentMode === "normal") {
 
@@ -794,8 +808,6 @@ async function startCheck() {
                     item.displayWords = group;
 
                 }
-
-                // 已知公开测试向量模式
 
                 if (currentMode === "test") {
 
@@ -829,21 +841,26 @@ async function startCheck() {
 
             renderStats();
 
+            // 定期让浏览器刷新界面
+
+            if ((i + 1) % 50 === 0) {
+
+                await new Promise(resolve =>
+                    setTimeout(resolve, 0)
+                );
+
+            }
+
         }
 
-        // 普通格式检查及公开测试模式
-        // 自动更新输入框
+        // 普通单词及公开测试模式自动清理
 
         if (
-
             currentMode === "normal" ||
-
             currentMode === "test"
-
         ) {
 
-            state.input =
-                retainedGroups.join("\n\n");
+            state.input = retainedGroups.join("\n\n");
 
             $("input").value = state.input;
 
@@ -860,8 +877,6 @@ async function startCheck() {
                 " 组无效或重复内容。";
 
         } else {
-
-            // BIP39 批量校验保留原始输入
 
             state.status =
 
@@ -910,7 +925,9 @@ function clearAll() {
 
 }
 
+// ====================================
 // 初始化
+// ====================================
 
 $("modeTip").textContent = tips[mode];
 
