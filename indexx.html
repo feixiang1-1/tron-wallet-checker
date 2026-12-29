@@ -1,0 +1,547 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TRON 钱包检测工具</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0d1422;color:#eaf0ff;font-family:Arial,"Microsoft YaHei",sans-serif}
+.container{max-width:1100px;margin:25px auto;padding:16px}
+h1{font-size:25px}
+.subtitle{color:#9eacc5;font-size:13px}
+.panel{background:#172238;border:1px solid #293955;border-radius:12px;padding:18px;margin:15px 0}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0}
+button{background:#2867d8;color:white;border:0;padding:11px 16px;border-radius:7px;cursor:pointer;margin:4px}
+button:hover{opacity:.85}
+button.secondary{background:#34445e}
+button.danger{background:#a83d4c}
+input,textarea,select{width:100%;background:#0e192b;color:white;border:1px solid #40516d;border-radius:7px;padding:11px;margin:7px 0}
+textarea{min-height:130px;resize:vertical}
+.tab{display:none}
+.tab.active{display:block}
+.status{color:#a9bad4;font-size:13px;line-height:1.7;overflow-wrap:anywhere}
+.result{padding:12px;margin:9px 0;border-radius:8px;background:#202f48;overflow-wrap:anywhere}
+.good{border-left:5px solid #24c987}
+.zero{border-left:5px solid #75849c}
+.fail{border-left:5px solid #e9a23b}
+.word{display:inline-block;background:#293d5e;padding:7px 10px;border-radius:6px;margin:4px}
+.small{font-size:12px;color:#9eacc5}
+.warning{background:#49351c;border:1px solid #87632c;padding:12px;border-radius:8px;color:#ffdda0;line-height:1.7}
+.success{color:#43e0a0}
+.error{color:#ff8585}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{border-bottom:1px solid #35445e;padding:9px;text-align:left}
+.tablewrap{overflow-x:auto}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>TRON 钱包检测工具</h1>
+<div class="subtitle">BIP39 本地测试 · TronLink 授权连接 · TRX / USDT 地址余额查询</div>
+
+<div class="warning">
+<strong>安全说明：</strong><br>
+助记词生成仅用于本地 BIP39 算法测试，不会用于推导或扫描未知钱包。余额检测仅限你自己拥有或明确获授权的公开地址。请勿输入真实钱包助记词或私钥。
+</div>
+
+<div class="tabs">
+<button onclick="showTab('generator')">助记词测试</button>
+<button onclick="showTab('wallet')">连接 TronLink</button>
+<button onclick="showTab('scanner')">授权地址余额检测</button>
+</div>
+
+<!-- 助记词生成 -->
+<section id="generator" class="tab active">
+<div class="panel">
+<h2>一、BIP39 助记词生成</h2>
+<p class="status">从官方 BIP39 英文词库读取 2048 个单词，使用浏览器安全随机数生成 12 词，并计算校验位。</p>
+<label>生成组数（1～100）</label>
+<input id="groupCount" type="number" min="1" max="100" value="12">
+<button onclick="generatePhrases()">生成助记词</button>
+<button class="secondary" onclick="copyPhrases()">复制全部</button>
+<div id="wordStatus" class="status">等待加载英文词库。</div>
+<div id="phrases"></div>
+</div>
+</section>
+
+<!-- TronLink -->
+<section id="wallet" class="tab">
+<div class="panel">
+<h2>二、连接自己的 TronLink 钱包</h2>
+<button onclick="connectWallet()">连接 / 授权 TronLink</button>
+<button class="secondary" onclick="refreshWallet()">刷新余额</button>
+<div id="walletStatus" class="status">尚未连接。</div>
+<div id="walletResult"></div>
+</div>
+</section>
+
+<!-- 地址检测 -->
+<section id="scanner" class="tab">
+<div class="panel">
+<h2>三、批量检测已授权的 TRON 地址</h2>
+<p class="status">每行输入一个公开 TRON 地址。请确认这些地址属于你，或你已获得地址所有人的明确授权。</p>
+<textarea id="addressInput" placeholder="每行一个 TRON 地址，例如：&#10;Txxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"></textarea>
+<label>检测间隔（毫秒）</label>
+<input id="delayInput" type="number" value="400" min="200" max="10000">
+<button onclick="startScan()">开始检测</button>
+<button class="secondary" onclick="clearResults()">清空结果</button>
+<button class="secondary" onclick="exportCSV()">导出 CSV</button>
+<div id="scanStatus" class="status">等待检测。</div>
+<div id="scanResults"></div>
+</div>
+</section>
+
+<div class="small">数据来源：TRON 公共节点接口。公共接口可能存在访问频率限制或临时故障。</div>
+</div>
+
+<script>
+"use strict";
+
+const WORDLIST_URL =
+"https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
+
+const TRONGRID = "https://api.trongrid.io";
+const USDT_CONTRACT = "TXLAQ63Xg1NAzckPwKHvzw7CSEmLMEqcdj";
+
+let wordList = [];
+let generatedText = "";
+let tronProvider = null;
+let connectedAddress = "";
+let scanResults = [];
+let scanning = false;
+
+function showTab(id) {
+  document.querySelectorAll(".tab").forEach(el => el.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+
+function sleep(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",
+    '"':"&quot;","'":"&#39;"
+  }[c]));
+}
+
+// ---------- BIP39：只生成和验证，不派生钱包地址 ----------
+
+async function loadWordList() {
+  if (wordList.length === 2048) return;
+
+  const status = document.getElementById("wordStatus");
+  status.textContent = "正在加载官方 BIP39 英文词库……";
+
+  const response = await fetch(WORDLIST_URL, {cache:"no-store"});
+  if (!response.ok) throw new Error("英文词库下载失败：" + response.status);
+
+  const text = await response.text();
+  const words = text.trim().split(/\s+/);
+
+  if (words.length !== 2048 || new Set(words).size !== 2048) {
+    throw new Error("词库校验失败：单词数量或唯一性不正确。");
+  }
+
+  wordList = words;
+  status.textContent = "英文词库加载成功：2048 个单词。";
+}
+
+async function generateOnePhrase() {
+  // 128 位随机熵
+  const entropy = crypto.getRandomValues(new Uint8Array(16));
+
+  // BIP39 checksum：SHA-256 的前 4 位
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", entropy)
+  );
+
+  const bits = Array.from(entropy)
+    .map(b => b.toString(2).padStart(8, "0"))
+    .join("") + digest[0].toString(2).padStart(8, "0").slice(0,4);
+
+  const indexes = [];
+  for (let i = 0; i < 132; i += 11) {
+    indexes.push(parseInt(bits.slice(i, i + 11), 2));
+  }
+
+  const phrase = indexes.map(index => wordList[index]);
+
+  if (new Set(phrase).size !== 12) {
+    // 按用户要求，同组单词不重复；重新生成一组。
+    return generateOnePhrase();
+  }
+
+  return phrase;
+}
+
+async function generatePhrases() {
+  const output = document.getElementById("phrases");
+  const status = document.getElementById("wordStatus");
+  output.innerHTML = "";
+  generatedText = "";
+
+  try {
+    const count = Number(document.getElementById("groupCount").value);
+
+    if (!Number.isInteger(count) || count < 1 || count > 100) {
+      throw new Error("请输入 1～100 之间的整数。");
+    }
+
+    if (!window.crypto || !crypto.subtle) {
+      throw new Error("当前环境不支持安全随机数或 SHA-256。");
+    }
+
+    await loadWordList();
+
+    status.textContent = "正在生成……";
+
+    const groups = [];
+
+    for (let i = 0; i < count; i++) {
+      const phrase = await generateOnePhrase();
+      groups.push(phrase.join(" "));
+    }
+
+    generatedText = groups.map((g,i) => `第 ${i+1} 组：${g}`).join("\n");
+
+    output.innerHTML = groups.map((group,i) => `
+      <div class="result">
+        <strong>第 ${i+1} 组</strong><br>
+        ${group.split(" ").map(w => `<span class="word">${escapeHTML(w)}</span>`).join("")}
+      </div>
+    `).join("");
+
+    status.textContent = `成功生成 ${count} 组。助记词只显示在本页面，不会发送到余额检测接口。`;
+
+  } catch (error) {
+    status.innerHTML = `<span class="error">${escapeHTML(error.message)}</span>`;
+  }
+}
+
+async function copyPhrases() {
+  if (!generatedText) {
+    alert("请先生成助记词。");
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(generatedText);
+    alert("已复制。请注意保护助记词，不要分享给他人。");
+  } catch {
+    alert("复制失败，请手动选择文本复制。");
+  }
+}
+
+// ---------- TronLink 连接 ----------
+
+function getTronWeb() {
+  if (window.tronWeb && window.tronWeb.ready) return window.tronWeb;
+  if (window.tronLink && window.tronLink.tronWeb &&
+      window.tronLink.tronWeb.ready) {
+    return window.tronLink.tronWeb;
+  }
+  return null;
+}
+
+async function connectWallet() {
+  const status = document.getElementById("walletStatus");
+  const result = document.getElementById("walletResult");
+
+  try {
+    if (!window.tronLink) {
+      throw new Error("没有检测到 TronLink。请确认 Chrome 已安装并启用扩展。");
+    }
+
+    status.textContent = "请在 TronLink 弹窗中确认连接请求……";
+
+    // 由用户点击按钮触发账户授权
+    const response = await window.tronLink.request({
+      method: "tron_requestAccounts"
+    });
+
+    if (response && response.code && response.code !== 200) {
+      throw new Error(response.message || "TronLink 授权未成功。");
+    }
+
+    tronProvider = getTronWeb();
+
+    if (!tronProvider) {
+      await sleep(800);
+      tronProvider = getTronWeb();
+    }
+
+    if (!tronProvider) {
+      throw new Error("已发起授权，但未能读取 TronWeb。请检查 TronLink 是否已解锁，并刷新网页重试。");
+    }
+
+    connectedAddress =
+      tronProvider.defaultAddress &&
+      tronProvider.defaultAddress.base58
+        ? tronProvider.defaultAddress.base58
+        : "";
+
+    if (!connectedAddress) {
+      throw new Error("未取得授权账户地址。");
+    }
+
+    status.innerHTML =
+      `<span class="success">连接成功</span><br>当前地址：${escapeHTML(connectedAddress)}`;
+
+    await refreshWallet();
+
+  } catch (error) {
+    status.innerHTML = `<span class="error">${escapeHTML(error.message)}</span>`;
+  }
+}
+
+async function refreshWallet() {
+  const status = document.getElementById("walletStatus");
+  const result = document.getElementById("walletResult");
+
+  try {
+    tronProvider = getTronWeb();
+
+    if (!tronProvider || !connectedAddress) {
+      throw new Error("请先连接 TronLink。");
+    }
+
+    const data = await fetchAccount(connectedAddress);
+    const trx = Number(data.balance || 0) / 1e6;
+    const usdt = getUsdtBalance(data);
+
+    result.innerHTML = `
+      <div class="result good">
+        <strong>当前授权钱包</strong><br>
+        地址：${escapeHTML(connectedAddress)}<br>
+        TRX：<strong>${trx.toFixed(6)}</strong><br>
+        USDT：<strong>${usdt.toFixed(6)}</strong>
+      </div>`;
+
+    status.textContent = "余额读取完成。";
+
+  } catch (error) {
+    status.innerHTML = `<span class="error">${escapeHTML(error.message)}</span>`;
+  }
+}
+
+// ---------- 公开地址余额查询 ----------
+
+async function fetchAccount(address) {
+  const response = await fetch(
+    `${TRONGRID}/v1/accounts/${encodeURIComponent(address)}`,
+    {headers: {"Accept":"application/json"}}
+  );
+
+  if (!response.ok) {
+    throw new Error(`TRON 查询接口返回 HTTP ${response.status}`);
+  }
+
+  const json = await response.json();
+
+  if (!json || !Array.isArray(json.data) || !json.data.length) {
+    return {balance:0, trc20:[]};
+  }
+
+  return json.data[0];
+}
+
+function getUsdtBalance(account) {
+  const entries = account && Array.isArray(account.trc20)
+    ? account.trc20 : [];
+
+  let total = 0;
+
+  for (const entry of entries) {
+    if (!entry || typeof entry !== "object") continue;
+
+    // TronGrid 账户数据中的 TRC20 余额通常以合约地址为键
+    const value = entry[USDT_CONTRACT];
+
+    if (value !== undefined) {
+      const raw = Number(value);
+      if (Number.isFinite(raw)) total += raw / 1e6;
+    }
+
+    // 兼容部分返回格式
+    if (entry.token_info &&
+        entry.token_info.address === USDT_CONTRACT &&
+        entry.balance !== undefined) {
+      const decimals = Number(entry.token_info.decimals ?? 6);
+      const raw = Number(entry.balance);
+      if (Number.isFinite(raw)) {
+        total += raw / Math.pow(10, decimals);
+      }
+    }
+  }
+
+  return total;
+}
+
+function isValidBase58Address(address) {
+  // 这是格式初筛，最终有效性仍由 TRON 节点响应判断
+  return /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(address);
+}
+
+async function startScan() {
+  if (scanning) return;
+
+  const raw = document.getElementById("addressInput").value;
+  const addresses = [...new Set(
+    raw.split(/\r?\n/).map(x => x.trim()).filter(Boolean)
+  )];
+
+  const status = document.getElementById("scanStatus");
+  const output = document.getElementById("scanResults");
+
+  if (!addresses.length) {
+    status.textContent = "请先输入你拥有或获授权的 TRON 地址。";
+    return;
+  }
+
+  if (addresses.length > 100) {
+    status.textContent = "单次最多检测 100 个地址。";
+    return;
+  }
+
+  const delay = Math.min(
+    10000,
+    Math.max(200, Number(document.getElementById("delayInput").value) || 400)
+  );
+
+  scanning = true;
+  scanResults = [];
+  output.innerHTML = "";
+
+  let completed = 0;
+
+  try {
+    for (const address of addresses) {
+      if (!isValidBase58Address(address)) {
+        scanResults.push({
+          address, trx:null, usdt:null,
+          status:"查询失败", message:"地址格式不正确"
+        });
+        completed++;
+        renderScanResults();
+        status.textContent = `检测进度：${completed}/${addresses.length}`;
+        continue;
+      }
+
+      try {
+        const account = await fetchAccount(address);
+        const trx = Number(account.balance || 0) / 1e6;
+        const usdt = getUsdtBalance(account);
+
+        const hasBalance = trx > 0 || usdt > 0;
+
+        if (hasBalance) {
+          scanResults.push({
+            address, trx, usdt, status:"有余额", message:""
+          });
+        } else {
+          // 方案 1：零余额记录不加入保留结果
+        }
+
+      } catch (error) {
+        // 查询失败保留，避免把网络故障误判为零余额
+        scanResults.push({
+          address, trx:null, usdt:null,
+          status:"查询失败", message:error.message
+        });
+      }
+
+      completed++;
+      renderScanResults();
+      status.textContent =
+        `检测进度：${completed}/${addresses.length}；保留记录：${scanResults.length}`;
+
+      if (completed < addresses.length) await sleep(delay);
+    }
+
+    const good = scanResults.filter(x => x.status === "有余额").length;
+    const failed = scanResults.filter(x => x.status === "查询失败").length;
+
+    status.innerHTML =
+      `检测完成：${addresses.length} 个地址。<br>` +
+      `<span class="success">有余额：${good}</span>；` +
+      `查询失败：${failed}；零余额记录已自动从网页结果中删除。`;
+
+  } finally {
+    scanning = false;
+  }
+}
+
+function renderScanResults() {
+  const output = document.getElementById("scanResults");
+
+  if (!scanResults.length) {
+    output.innerHTML = "<p class='status'>目前没有保留的结果。</p>";
+    return;
+  }
+
+  output.innerHTML = scanResults.map(item => {
+    const cls = item.status === "有余额" ? "good" : "fail";
+
+    return `
+      <div class="result ${cls}">
+        <strong>${escapeHTML(item.status)}</strong><br>
+        地址：${escapeHTML(item.address)}<br>
+        ${item.status === "有余额"
+          ? `TRX：${item.trx.toFixed(6)}<br>USDT：${item.usdt.toFixed(6)}`
+          : `原因：${escapeHTML(item.message || "查询失败")}`}
+      </div>`;
+  }).join("");
+}
+
+function clearResults() {
+  if (scanning) {
+    alert("检测进行中，请等待检测完成。");
+    return;
+  }
+
+  scanResults = [];
+  document.getElementById("scanResults").innerHTML = "";
+  document.getElementById("scanStatus").textContent = "结果已清空。";
+}
+
+function exportCSV() {
+  if (!scanResults.length) {
+    alert("没有可导出的保留结果。");
+    return;
+  }
+
+  const rows = [
+    ["地址","状态","TRX","USDT","备注"],
+    ...scanResults.map(x => [
+      x.address,
+      x.status,
+      x.trx ?? "",
+      x.usdt ?? "",
+      x.message ?? ""
+    ])
+  ];
+
+  const csv = "\uFEFF" + rows.map(row =>
+    row.map(value =>
+      `"${String(value).replace(/"/g,'""')}"`
+    ).join(",")
+  ).join("\r\n");
+
+  const blob = new Blob([csv], {type:"text/csv;charset=utf-8"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "tron-authorized-address-results.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+// 页面初始化
+document.getElementById("wordStatus").textContent =
+  "点击“生成助记词”后加载官方英文词库。";
+</script>
+</body>
+</html>
