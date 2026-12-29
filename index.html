@@ -4,9 +4,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BIP39 校验演示</title>
+<title>BIP39 单词验证工具</title>
 
 <style>
+
 * {
     box-sizing: border-box;
 }
@@ -15,7 +16,7 @@ body {
     margin: 0;
     padding: 20px;
     background: #0f172a;
-    color: white;
+    color: #ffffff;
     font-family: Arial, sans-serif;
 }
 
@@ -26,6 +27,7 @@ body {
 
 h2 {
     text-align: center;
+    font-size: 24px;
 }
 
 .panel {
@@ -35,23 +37,76 @@ h2 {
     margin-bottom: 15px;
 }
 
+.tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 15px;
+}
+
 button {
-    width: 100%;
-    padding: 15px;
-    background: #2563eb;
-    color: white;
+    flex: 1;
+    padding: 14px;
     border: none;
     border-radius: 8px;
-    font-size: 16px;
+    background: #334155;
+    color: white;
+    font-size: 15px;
     cursor: pointer;
+}
+
+button.active {
+    background: #2563eb;
 }
 
 button:disabled {
     opacity: 0.5;
+    cursor: not-allowed;
+}
+
+textarea {
+    width: 100%;
+    min-height: 280px;
+    padding: 15px;
+    background: #111827;
+    border: 1px solid #334155;
+    border-radius: 9px;
+    color: white;
+    font-size: 16px;
+    line-height: 1.8;
+    resize: vertical;
+}
+
+.buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+.start {
+    background: #2563eb;
+}
+
+.clear {
+    background: #475569;
 }
 
 .stats {
-    line-height: 2;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+
+.stat {
+    text-align: center;
+    padding: 16px 5px;
+    background: #111827;
+    border-radius: 9px;
+}
+
+.number {
+    display: block;
+    font-size: 28px;
+    margin-top: 10px;
 }
 
 .green {
@@ -64,26 +119,45 @@ button:disabled {
 
 .result {
     background: #111827;
+    padding: 18px;
     border-left: 5px solid #22c55e;
     border-radius: 10px;
-    padding: 18px;
     margin-bottom: 12px;
 }
 
 .words {
-    margin-top: 12px;
     color: #86efac;
+    margin-top: 12px;
     line-height: 1.8;
-    word-break: break-word;
     font-family: monospace;
-    font-size: 16px;
+    word-break: break-word;
 }
 
-.tip {
+.progress {
+    background: #334155;
+    height: 8px;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 15px;
+}
+
+#progressBar {
+    height: 100%;
+    width: 0%;
+    background: #22c55e;
+    transition: width 0.2s;
+}
+
+.tip, #status {
     color: #94a3b8;
     font-size: 14px;
     line-height: 1.8;
 }
+
+.hidden {
+    display: none;
+}
+
 </style>
 </head>
 
@@ -91,18 +165,64 @@ button:disabled {
 
 <div class="container">
 
-    <h2>BIP39 校验演示</h2>
+    <h2>BIP39 单词验证工具</h2>
+
+    <div class="tabs">
+
+        <button id="batchTab" class="active"
+        onclick="switchMode('batch')">
+            批量验证
+        </button>
+
+        <button id="testTab"
+        onclick="switchMode('test')">
+            公开测试
+        </button>
+
+    </div>
 
     <div class="panel">
 
-        <p class="tip">
-            使用固定公开测试词组验证 BIP39 校验和。
-            测试词组不能用于存放真实资产。
-        </p>
+        <div id="batchArea">
 
-        <button id="start" onclick="startCheck()">
-            开始验证
-        </button>
+            <p class="tip">
+                每组12个单词，每组之间空一行。
+                请勿输入真实钱包助记词。
+            </p>
+
+            <textarea id="input"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="在这里输入需要验证的测试单词"></textarea>
+
+        </div>
+
+        <div id="testArea" class="hidden">
+
+            <p class="tip">
+                此模式使用固定的公开 BIP39 测试向量，
+                有效结果下方将显示完整12个单词。
+            </p>
+
+        </div>
+
+        <div class="buttons">
+
+            <button class="start" id="startBtn"
+            onclick="startCheck()">
+                开始验证
+            </button>
+
+            <button class="clear" id="clearBtn"
+            onclick="clearAll()">
+                一键清空
+            </button>
+
+        </div>
+
+        <div class="progress">
+            <div id="progressBar"></div>
+        </div>
 
         <p id="status">等待验证</p>
 
@@ -110,25 +230,47 @@ button:disabled {
 
     <div class="panel stats">
 
-        总组数：<span id="total">0</span>
-
-        <div class="green">
-            有效：<span id="valid">0</span>
+        <div class="stat">
+            总组数
+            <span class="number" id="total">0</span>
         </div>
 
-        <div class="red">
-            无效：<span id="invalid">0</span>
+        <div class="stat">
+            有效
+            <span class="number green" id="valid">0</span>
+        </div>
+
+        <div class="stat">
+            无效
+            <span class="number red" id="invalid">0</span>
         </div>
 
     </div>
 
-    <div id="results"></div>
+    <div class="panel">
+
+        <h3 class="green">有效验证结果</h3>
+
+        <p class="tip">
+            无效结果自动隐藏
+        </p>
+
+        <div id="results"></div>
+
+    </div>
 
 </div>
 
 <script>
 
-// 固定公开测试向量
+let mode = "batch";
+let wordMap = null;
+let running = false;
+
+const WORDLIST_URL =
+"https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
+
+// 固定公开测试词组
 const TEST_GROUPS = Object.freeze([
 
     "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
@@ -143,84 +285,170 @@ const TEST_GROUPS = Object.freeze([
 
 ]);
 
-const WORDLIST_URL =
-"https://raw.githubusercontent.com/bitcoin/bips/master/bip-0039/english.txt";
+function $(id) {
+    return document.getElementById(id);
+}
 
+// 切换验证模式
+function switchMode(nextMode) {
+
+    if (running) return;
+
+    mode = nextMode;
+
+    $("batchTab").classList.toggle(
+        "active", mode === "batch"
+    );
+
+    $("testTab").classList.toggle(
+        "active", mode === "test"
+    );
+
+    $("batchArea").classList.toggle(
+        "hidden", mode !== "batch"
+    );
+
+    $("testArea").classList.toggle(
+        "hidden", mode !== "test"
+    );
+
+    resetResults();
+
+}
+
+// 加载2048个标准单词
+async function loadWordlist() {
+
+    if (wordMap) return;
+
+    const response = await fetch(WORDLIST_URL);
+
+    if (!response.ok) {
+        throw new Error("标准词库加载失败");
+    }
+
+    const content = await response.text();
+
+    const words = content.trim().split(/\s+/);
+
+    if (words.length !== 2048 ||
+        new Set(words).size !== 2048) {
+        throw new Error("词库格式不正确");
+    }
+
+    wordMap = new Map(
+        words.map((word, index) => [word, index])
+    );
+
+}
+
+// BIP39 格式校验
+async function validateGroup(words) {
+
+    if (words.length !== 12) {
+        return false;
+    }
+
+    let bits = "";
+
+    for (const word of words) {
+
+        const index = wordMap.get(word);
+
+        if (index === undefined) {
+            return false;
+        }
+
+        bits += index.toString(2).padStart(11, "0");
+
+    }
+
+    const entropy = new Uint8Array(16);
+
+    for (let i = 0; i < 16; i++) {
+
+        entropy[i] = parseInt(
+            bits.slice(i * 8, i * 8 + 8),
+            2
+        );
+
+    }
+
+    const hash = new Uint8Array(
+        await crypto.subtle.digest("SHA-256", entropy)
+    );
+
+    const checksum = hash[0]
+        .toString(2)
+        .padStart(8, "0")
+        .slice(0, 4);
+
+    return checksum === bits.slice(128);
+
+}
+
+// 清除统计和显示结果
+function resetResults() {
+
+    $("results").innerHTML = "";
+    $("total").textContent = 0;
+    $("valid").textContent = 0;
+    $("invalid").textContent = 0;
+    $("progressBar").style.width = "0%";
+    $("status").textContent = "等待验证";
+
+}
+
+// 开始验证
 async function startCheck() {
 
-    const button = document.getElementById("start");
-    const status = document.getElementById("status");
-    const results = document.getElementById("results");
+    if (running) return;
 
-    button.disabled = true;
-    results.innerHTML = "";
+    if (mode === "batch" && !$("input").value.trim()) {
 
-    let validCount = 0;
-    let invalidCount = 0;
+        $("status").textContent = "请先输入测试单词";
+        return;
 
-    document.getElementById("total").textContent =
-        TEST_GROUPS.length;
+    }
 
-    document.getElementById("valid").textContent = 0;
-    document.getElementById("invalid").textContent = 0;
+    running = true;
+
+    $("startBtn").disabled = true;
+    $("clearBtn").disabled = true;
+    $("batchTab").disabled = true;
+    $("testTab").disabled = true;
+    $("input").disabled = true;
+
+    resetResults();
 
     try {
 
-        status.textContent = "正在加载标准词库...";
+        $("status").textContent = "正在加载词库...";
 
-        const response = await fetch(WORDLIST_URL);
+        await loadWordlist();
 
-        if (!response.ok) {
-            throw new Error("词库加载失败");
-        }
+        const groups = mode === "test"
+            ? TEST_GROUPS
+            : $("input").value
+                .trim()
+                .split(/\r?\n\s*\r?\n/)
+                .map(group => group.trim())
+                .filter(Boolean);
 
-        const wordlist = (await response.text())
-            .trim()
-            .split(/\s+/);
+        let validCount = 0;
+        let invalidCount = 0;
 
-        if (wordlist.length !== 2048) {
-            throw new Error("词库格式错误");
-        }
+        $("total").textContent = groups.length;
 
-        for (let i = 0; i < TEST_GROUPS.length; i++) {
+        for (let i = 0; i < groups.length; i++) {
 
-            const words = TEST_GROUPS[i].split(" ");
+            const words = groups[i]
+                .normalize("NFKD")
+                .split(/\s+/);
 
-            let bits = "";
+            const isValid = await validateGroup(words);
 
-            for (const word of words) {
-
-                const index = wordlist.indexOf(word);
-
-                if (index === -1) {
-                    throw new Error("测试单词不存在");
-                }
-
-                bits += index.toString(2).padStart(11, "0");
-
-            }
-
-            const entropy = new Uint8Array(16);
-
-            for (let j = 0; j < 16; j++) {
-
-                entropy[j] = parseInt(
-                    bits.slice(j * 8, j * 8 + 8),
-                    2
-                );
-
-            }
-
-            const hash = new Uint8Array(
-                await crypto.subtle.digest("SHA-256", entropy)
-            );
-
-            const checksum = hash[0]
-                .toString(2)
-                .padStart(8, "0")
-                .slice(0, 4);
-
-            if (checksum === bits.slice(128)) {
+            if (isValid) {
 
                 validCount++;
 
@@ -233,42 +461,88 @@ async function startCheck() {
                     "第 " + (i + 1) +
                     " 组：有效 ✓ BIP39 校验通过";
 
-                const content = document.createElement("div");
-
-                content.className = "words";
-                content.textContent = TEST_GROUPS[i];
-
                 card.appendChild(title);
-                card.appendChild(content);
 
-                results.appendChild(card);
+                // 仅展示固定公开测试向量
+                if (mode === "test") {
+
+                    const content =
+                        document.createElement("div");
+
+                    content.className = "words";
+
+                    content.textContent = TEST_GROUPS[i];
+
+                    card.appendChild(content);
+
+                }
+
+                $("results").appendChild(card);
 
             } else {
 
+                // 无效结果不显示
                 invalidCount++;
 
             }
 
-            document.getElementById("valid")
-                .textContent = validCount;
+            $("valid").textContent = validCount;
+            $("invalid").textContent = invalidCount;
 
-            document.getElementById("invalid")
-                .textContent = invalidCount;
+            $("progressBar").style.width =
+                ((i + 1) / groups.length * 100) + "%";
+
+            $("status").textContent =
+                "正在验证 " + (i + 1) +
+                " / " + groups.length;
 
         }
 
-        status.textContent =
-            "验证完成，已隐藏无效测试结果。";
+        if (mode === "batch") {
+            $("input").value = "";
+        }
+
+        $("status").textContent =
+            "验证完成！有效 " + validCount +
+            " 组，已隐藏无效结果 " +
+            invalidCount + " 组。";
+
+        if (validCount === 0) {
+
+            $("results").textContent =
+                "没有通过校验的词组";
+
+        }
 
     } catch (error) {
 
-        status.textContent = "验证失败：" + error.message;
+        $("status").textContent =
+            "验证失败：" + error.message;
 
     } finally {
 
-        button.disabled = false;
+        running = false;
+
+        $("startBtn").disabled = false;
+        $("clearBtn").disabled = false;
+        $("batchTab").disabled = false;
+        $("testTab").disabled = false;
+        $("input").disabled = false;
 
     }
+
+}
+
+// 一键清空
+function clearAll() {
+
+    if (running) return;
+
+    $("input").value = "";
+
+    resetResults();
+
+    $("status").textContent = "已清空";
 
 }
 
