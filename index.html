@@ -548,5 +548,250 @@ function clearAll() {
 
 </script>
 
+<style>
+.verify-panel {
+  max-width: 900px;
+  margin: 20px auto;
+  padding: 22px;
+  background: #1c293b;
+  border-radius: 14px;
+}
+
+.verify-success {
+  color: #22c55e;
+  padding: 12px;
+  margin: 8px 0;
+  background: #101827;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.verify-error {
+  color: #ff6464;
+  padding: 12px;
+  margin: 8px 0;
+  background: #101827;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+</style>
+
+<div class="verify-panel">
+
+  <h2>批量单词验证</h2>
+
+  <p>每行输入一组12个单词，支持空行分隔。</p>
+
+  <textarea id="batchInput"
+    placeholder="在这里批量粘贴需要验证的单词，每行一组"></textarea>
+
+  <button onclick="verifyBatch()">批量验证</button>
+
+  <button onclick="copyValid()">复制正确分组</button>
+
+  <button onclick="clearBatch()">清空</button>
+
+  <p id="verifyStatus">等待输入</p>
+
+  <div id="verifyResult"></div>
+
+</div>
+
+<script>
+
+let validGroups = [];
+
+function verifyBatch() {
+
+  const input = document
+    .getElementById('batchInput')
+    .value.trim();
+
+  const result = document
+    .getElementById('verifyResult');
+
+  const status = document
+    .getElementById('verifyStatus');
+
+  result.innerHTML = '';
+
+  validGroups = [];
+
+  if (!input) {
+    status.textContent = '请先输入单词';
+    return;
+  }
+
+  const dictionary = new Set(parseWords());
+
+  if (dictionary.size === 0) {
+    status.textContent = '请先输入原始单词库';
+    return;
+  }
+
+  // 自动去除组别编号及空行
+
+  const lines = input
+    .split(/\r?\n/)
+    .map(line => line
+      .replace(/^\s*第\s*\d+\s*组\s*[:：]?\s*/, '')
+      .trim()
+    )
+    .filter(Boolean);
+
+  let success = 0;
+  let failed = 0;
+
+  const seen = new Set();
+
+  lines.forEach((line, index) => {
+
+    const items = line
+      .toLowerCase()
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const errors = [];
+
+    if (items.length !== 12) {
+      errors.push(
+        '单词数量错误：' + items.length + '/12'
+      );
+    }
+
+    if (new Set(items).size !== items.length) {
+      errors.push('组内存在重复单词');
+    }
+
+    const unknown = items.filter(
+      word => !dictionary.has(word)
+    );
+
+    if (unknown.length > 0) {
+      errors.push(
+        '词库中不存在：' + unknown.join(', ')
+      );
+    }
+
+    const key = [...items].sort().join(' ');
+
+    if (seen.has(key)) {
+      errors.push('重复分组');
+    }
+
+    seen.add(key);
+
+    const div = document.createElement('div');
+
+    if (errors.length === 0) {
+
+      success++;
+
+      validGroups.push(items.join(' '));
+
+      div.className = 'verify-success';
+
+      div.textContent =
+        '第 ' + (index + 1) + ' 组：格式正确\n' +
+        items.join(' ');
+
+    } else {
+
+      failed++;
+
+      div.className = 'verify-error';
+
+      div.textContent =
+        '第 ' + (index + 1) + ' 组：' +
+        errors.join('；');
+
+    }
+
+    div.style.whiteSpace = 'pre-wrap';
+
+    result.appendChild(div);
+
+  });
+
+  status.textContent =
+    '总计：' + lines.length +
+    ' 组 | 正确：' + success +
+    ' 组 | 错误：' + failed + ' 组';
+
+}
+
+// 复制正确分组，不包含编号
+
+async function copyValid() {
+
+  if (!validGroups.length) {
+    alert('没有可复制的正确分组');
+    return;
+  }
+
+  const text = validGroups.join('\n\n');
+
+  try {
+
+    await navigator.clipboard.writeText(text);
+
+  } catch {
+
+    const temp = document.createElement('textarea');
+
+    temp.value = text;
+
+    document.body.appendChild(temp);
+
+    temp.select();
+
+    const copied = document.execCommand('copy');
+
+    temp.remove();
+
+    if (!copied) {
+      alert('复制失败');
+      return;
+    }
+
+  }
+
+  document.getElementById('verifyStatus')
+    .textContent =
+      '复制成功：' + validGroups.length + ' 组';
+
+}
+
+// 清空批量验证区域
+
+function clearBatch() {
+
+  document.getElementById('batchInput').value = '';
+
+  document.getElementById('verifyResult').innerHTML = '';
+
+  document.getElementById('verifyStatus')
+    .textContent = '等待输入';
+
+  validGroups = [];
+
+}
+
+// 粘贴或输入后自动验证
+
+let verifyTimer;
+
+document.getElementById('batchInput')
+  .addEventListener('input', function () {
+
+    clearTimeout(verifyTimer);
+
+    verifyTimer = setTimeout(verifyBatch, 350);
+
+  });
+
+</script>
+
+    
 </body>
 </html>
